@@ -1,0 +1,24 @@
+:root {
+  color-scheme: dark;
+  background: #141a24;
+  color: #f4f6fb;
+  font-family: system-ui, sans-serif;
+}
+
+#game {
+  position: absolute;
+  inset: 0;
+}
+
+#game canvas {
+  display: block;
+  touch-action: none;
+}
+
+#scene-status {
+  position: absolute;
+  inset-block-start: max(1rem, env(safe-area-inset-top));
+  inset-inline: 1rem;
+  text-align: center;
+  pointer-events: none;
+}

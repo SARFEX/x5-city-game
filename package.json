@@ -1,0 +1,37 @@
+{
+  "name": "x5-city-game",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=26.14.0 <27",
+    "npm": ">=11.21.3 <12"
+  },
+  "packageManager": "npm@11.21.3",
+  "scripts": {
+    "dev": "vite",
+    "preview": "vite preview",
+    "build": "vite build",
+    "check": "biome check . && tsc --noEmit",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "phaser": "4.2.1"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.9",
+    "@fission-ai/openspec": "2.2.0",
+    "@playwright/test": "1.65.2",
+    "@types/node": "26.6.11",
+    "typescript": "7.0.2",
+    "vite": "8.4.1"
+  },
+  "overrides": {
+    "@fission-ai/openspec@2.2.0": {
+      "cross-spawn": "7.1.2",
+      "skills@1.8.1": {
+        "tar": "8.1.0"
+      }
+    }
+  }
+}

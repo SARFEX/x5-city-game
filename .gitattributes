@@ -1,0 +1,4 @@
+# Preserve the bytes of the copied skills and Phaser license.
+/.agents/skills/** -text whitespace=cr-at-eol
+/.agents/skills/scenes/SKILL.md whitespace=cr-at-eol,-blank-at-eof
+/licenses/phaser.txt -text whitespace=cr-at-eol
