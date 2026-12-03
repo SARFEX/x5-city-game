@@ -1,0 +1,412 @@
+import Phaser from "phaser";
+import {
+  type CityStop,
+  carFrames,
+  cityAssets,
+  stops,
+  world,
+} from "../city/city-data";
+import type { Point, RoadSegment, Route } from "../city/navigation";
+import { createMotion, nearestCarFrame } from "./city-motion";
+
+interface CitySceneOptions {
+  roads: readonly RoadSegment[];
+  start: Point;
+  onReady: () => void;
+  onSelect: (stop: CityStop) => void;
+  onLoadError: () => void;
+}
+
+interface Drive {
+  motion: NonNullable<ReturnType<typeof createMotion>>;
+  onArrival: () => void;
+  elapsed: number;
+}
+
+interface CanvasPointer {
+  origin: Point;
+  point: Point;
+  dragged: boolean;
+}
+
+const mapKey = "city-map";
+const overlayKey = "city-overlay";
+const carKey = "city-car";
+
+function stroke(
+  graphics: Phaser.GameObjects.Graphics,
+  points: readonly Point[],
+) {
+  if (points.length < 2) return;
+  graphics.beginPath().moveTo(points[0].x, points[0].y);
+  for (const { x, y } of points.slice(1)) graphics.lineTo(x, y);
+  graphics.strokePath();
+}
+
+export class CityScene extends Phaser.Scene {
+  private car!: Phaser.GameObjects.Image;
+  private locator!: Phaser.GameObjects.Graphics;
+  private roadLines!: Phaser.GameObjects.Graphics;
+  private routeLine!: Phaser.GameObjects.Graphics;
+  private readonly pointers = new Map<number, CanvasPointer>();
+  private selectedFrame = -1;
+  private position: Point;
+  private trip: Drive | null = null;
+  private followsCar = true;
+
+  constructor(private readonly options: CitySceneOptions) {
+    super("city");
+    this.position = options.start;
+  }
+
+  preload() {
+    this.load.image(mapKey, cityAssets.mapUrl);
+    this.load.image(overlayKey, cityAssets.overlayUrl);
+    this.load.image(carKey, cityAssets.carUrl);
+  }
+
+  create() {
+    if (
+      ![mapKey, overlayKey, carKey].every((key) => this.textures.exists(key))
+    ) {
+      this.options.onLoadError();
+      return;
+    }
+
+    this.add
+      .image(0, 0, mapKey)
+      .setOrigin(0)
+      .setDisplaySize(world.width, world.height);
+    this.routeLine = this.add.graphics().setDepth(1);
+
+    const atlas = this.textures.get(carKey);
+    for (const [index, frame] of carFrames.entries()) {
+      atlas.add(index, 0, frame.x, frame.y, frame.width, frame.height);
+    }
+    this.car = this.add
+      .image(this.position.x, this.position.y, carKey, 0)
+      .setDepth(2);
+    this.moveCar(this.position, 0);
+
+    this.add
+      .image(0, world.overlayOffsetY, overlayKey)
+      .setOrigin(0)
+      .setDisplaySize(world.width, world.height)
+      .setDepth(3);
+
+    this.roadLines = this.add.graphics().setDepth(4).setVisible(false);
+    for (const road of this.options.roads) {
+      this.roadLines.lineStyle(
+        2,
+        road.kind === "arterial" ? 0x4fe6fb : 0xffc28d,
+        0.88,
+      );
+      stroke(this.roadLines, road.points);
+    }
+
+    for (const stop of stops) {
+      const color =
+        stop.id === "warehouse"
+          ? 0x1e654b
+          : stop.id === "store"
+            ? 0xb93e36
+            : 0x285e91;
+      this.add
+        .circle(stop.position.x, stop.position.y, 13, color)
+        .setStrokeStyle(3, 0xfffff7)
+        .setDepth(5);
+      this.add
+        .circle(stop.position.x, stop.position.y, 3.5, 0xfffff7)
+        .setDepth(6);
+    }
+
+    this.locator = this.add.graphics().setDepth(7);
+    const camera = this.cameras.main;
+    camera.setBounds(0, 0, world.width, world.height);
+    camera.setZoom(this.minimumZoom() * 1.65);
+    this.focusCar();
+    this.attachControls();
+    this.options.onReady();
+  }
+
+  update(_time: number, delta: number) {
+    if (!this.car) return;
+    if (this.trip) {
+      this.trip.elapsed = Math.min(
+        this.trip.motion.duration,
+        this.trip.elapsed + delta / 1000,
+      );
+      const pose = this.trip.motion.poseAt(this.trip.elapsed);
+      this.moveCar(pose.position, pose.angle);
+      if (this.trip.elapsed >= this.trip.motion.duration) this.finishDrive();
+    }
+    this.drawLocator();
+  }
+
+  showRoute(route: Route | null) {
+    this.routeLine.clear();
+    if (!route) return;
+
+    const points = route.segments.flatMap((segment) => segment.points);
+    this.routeLine.lineStyle(9, 0x193b30, 0.82);
+    stroke(this.routeLine, points);
+    this.routeLine.lineStyle(5, 0xcaff66, 0.95);
+    stroke(this.routeLine, points);
+  }
+
+  drive(route: Route, onArrival: () => void) {
+    if (this.trip) return;
+    const motion = createMotion(route.segments);
+    if (!motion) {
+      onArrival();
+      return;
+    }
+    this.trip = { motion, onArrival, elapsed: 0 };
+    this.focusCar();
+  }
+
+  finishDrive() {
+    const trip = this.trip;
+    if (!trip) return;
+    this.trip = null;
+    const pose = trip.motion.poseAt(trip.motion.duration);
+    this.moveCar(pose.position, pose.angle);
+    if (this.followsCar) this.focusCar();
+    trip.onArrival();
+  }
+
+  zoomBy(factor: number) {
+    const camera = this.cameras.main;
+    this.zoomAround(factor, { x: camera.width / 2, y: camera.height / 2 });
+  }
+
+  focusCar() {
+    this.followsCar = true;
+    this.cameras.main.centerOn(this.position.x, this.position.y);
+  }
+
+  setRoadsVisible(visible: boolean) {
+    this.roadLines.setVisible(visible);
+  }
+
+  private moveCar(position: Point, angle: number) {
+    this.position = position;
+    const best = nearestCarFrame(carFrames, angle);
+    const frame = carFrames[best];
+    if (best !== this.selectedFrame) {
+      this.car
+        .setFrame(best)
+        .setOrigin(frame.pivotX / frame.width, frame.pivotY / frame.height);
+      this.selectedFrame = best;
+    }
+    const depth = Phaser.Math.Clamp(position.y / world.height, 0, 1);
+    this.car
+      .setPosition(position.x, position.y)
+      .setScale(frame.scale * (0.09 + depth * 0.075));
+    if (this.followsCar && this.trip)
+      this.cameras.main.centerOn(position.x, position.y);
+  }
+
+  private drawLocator() {
+    const camera = this.cameras.main;
+    const screen = this.toScreen(this.position);
+    const margin = 20;
+    const screenX = Phaser.Math.Clamp(screen.x, margin, camera.width - margin);
+    const screenY = Phaser.Math.Clamp(
+      screen.y,
+      margin + 62,
+      camera.height - margin - 128,
+    );
+    const radius = 7 / camera.zoom;
+
+    this.locator.clear();
+    if (screenX === screen.x && screenY === screen.y) {
+      const carRadius = 11 / camera.zoom;
+      this.locator.lineStyle(3 / camera.zoom, 0x213c30, 0.95);
+      this.locator.strokeCircle(this.position.x, this.position.y, carRadius);
+      this.locator.lineStyle(1.5 / camera.zoom, 0xd7ff85, 1);
+      this.locator.strokeCircle(this.position.x, this.position.y, carRadius);
+      return;
+    }
+
+    const marker = this.fromScreen({ x: screenX, y: screenY });
+    const heading = Math.atan2(screen.y - screenY, screen.x - screenX);
+    this.locator
+      .fillStyle(0x244531, 0.95)
+      .fillCircle(marker.x, marker.y, radius * 1.6);
+    this.locator.fillStyle(0xcaff66, 1);
+    this.locator.fillTriangle(
+      marker.x + Math.cos(heading) * radius,
+      marker.y + Math.sin(heading) * radius,
+      marker.x + Math.cos(heading + 2.45) * radius,
+      marker.y + Math.sin(heading + 2.45) * radius,
+      marker.x + Math.cos(heading - 2.45) * radius,
+      marker.y + Math.sin(heading - 2.45) * radius,
+    );
+  }
+
+  private minimumZoom() {
+    const camera = this.cameras.main;
+    return Math.max(camera.width / world.width, camera.height / world.height);
+  }
+
+  private toScreen(point: Point): Point {
+    const camera = this.cameras.main;
+    return {
+      x:
+        camera.width / 2 +
+        (point.x - camera.scrollX - camera.width / 2) * camera.zoom,
+      y:
+        camera.height / 2 +
+        (point.y - camera.scrollY - camera.height / 2) * camera.zoom,
+    };
+  }
+
+  private fromScreen(point: Point): Point {
+    const camera = this.cameras.main;
+    return {
+      x:
+        camera.scrollX +
+        camera.width / 2 +
+        (point.x - camera.width / 2) / camera.zoom,
+      y:
+        camera.scrollY +
+        camera.height / 2 +
+        (point.y - camera.height / 2) / camera.zoom,
+    };
+  }
+
+  private zoomAround(factor: number, anchor: Point, nextAnchor = anchor) {
+    const camera = this.cameras.main;
+    const worldAnchor = this.fromScreen(anchor);
+    const minimum = this.minimumZoom();
+    camera.setZoom(
+      Phaser.Math.Clamp(camera.zoom * factor, minimum, minimum * 4),
+    );
+    const shifted = this.fromScreen(nextAnchor);
+    camera.setScroll(
+      camera.scrollX + worldAnchor.x - shifted.x,
+      camera.scrollY + worldAnchor.y - shifted.y,
+    );
+    this.followsCar = false;
+  }
+
+  private attachControls() {
+    const canvas = this.game.canvas;
+    const listeners = new AbortController();
+    const { signal } = listeners;
+    const camera = this.cameras.main;
+    const pointOf = (event: MouseEvent): Point => {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: ((event.clientX - rect.left) * camera.width) / rect.width,
+        y: ((event.clientY - rect.top) * camera.height) / rect.height,
+      };
+    };
+
+    canvas.addEventListener(
+      "pointerdown",
+      (event) => {
+        if (event.button !== 0 || this.pointers.size >= 2) return;
+        const point = pointOf(event);
+        canvas.setPointerCapture(event.pointerId);
+        this.pointers.set(event.pointerId, {
+          point,
+          origin: point,
+          dragged: this.pointers.size > 0,
+        });
+        if (this.pointers.size === 2) {
+          for (const pointer of this.pointers.values()) pointer.dragged = true;
+        }
+      },
+      { signal },
+    );
+
+    canvas.addEventListener(
+      "pointermove",
+      (event) => {
+        const pointer = this.pointers.get(event.pointerId);
+        if (!pointer) return;
+        const point = pointOf(event);
+        const old = pointer.point;
+        if (
+          !pointer.dragged &&
+          Math.hypot(point.x - pointer.origin.x, point.y - pointer.origin.y) < 6
+        )
+          return;
+        pointer.dragged = true;
+        pointer.point = point;
+
+        if (this.pointers.size === 2) {
+          const other = [...this.pointers.entries()].find(
+            ([id]) => id !== event.pointerId,
+          )?.[1].point;
+          if (!other) return;
+          const lastDistance = Math.hypot(old.x - other.x, old.y - other.y);
+          if (lastDistance > 0) {
+            this.zoomAround(
+              Math.hypot(point.x - other.x, point.y - other.y) / lastDistance,
+              { x: (old.x + other.x) / 2, y: (old.y + other.y) / 2 },
+              { x: (point.x + other.x) / 2, y: (point.y + other.y) / 2 },
+            );
+          }
+          return;
+        }
+
+        this.followsCar = false;
+        camera.setScroll(
+          camera.scrollX - (point.x - old.x) / camera.zoom,
+          camera.scrollY - (point.y - old.y) / camera.zoom,
+        );
+      },
+      { signal },
+    );
+
+    canvas.addEventListener(
+      "pointerup",
+      (event) => {
+        const pointer = this.pointers.get(event.pointerId);
+        this.pointers.delete(event.pointerId);
+        if (!pointer || pointer.dragged) return;
+        const point = pointOf(event);
+        let closest: CityStop | undefined;
+        let distance = 22;
+        for (const stop of stops) {
+          const screen = this.toScreen(stop.position);
+          const candidate = Math.hypot(screen.x - point.x, screen.y - point.y);
+          if (candidate < distance) {
+            closest = stop;
+            distance = candidate;
+          }
+        }
+        if (closest) this.options.onSelect(closest);
+      },
+      { signal },
+    );
+
+    const release = (event: PointerEvent) =>
+      this.pointers.delete(event.pointerId);
+    canvas.addEventListener("pointercancel", release, { signal });
+    canvas.addEventListener("lostpointercapture", release, { signal });
+    canvas.addEventListener(
+      "wheel",
+      (event) => {
+        event.preventDefault();
+        this.zoomAround(event.deltaY < 0 ? 1.15 : 1 / 1.15, pointOf(event));
+      },
+      { passive: false, signal },
+    );
+
+    const resize = () => {
+      const minimum = this.minimumZoom();
+      camera.setZoom(Phaser.Math.Clamp(camera.zoom, minimum, minimum * 4));
+      if (this.followsCar) this.focusCar();
+    };
+    this.scale.on(Phaser.Scale.Events.RESIZE, resize);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      listeners.abort();
+      this.scale.off(Phaser.Scale.Events.RESIZE, resize);
+      this.pointers.clear();
+    });
+  }
+}

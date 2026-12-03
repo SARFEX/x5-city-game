@@ -1,12 +1,17 @@
 :root {
-  color-scheme: dark;
-  background: #141a24;
-  color: #f4f6fb;
+  color-scheme: light;
+  background: #172a27;
+  color: #183229;
   font-family: system-ui, sans-serif;
 }
 
+body {
+  margin: 0;
+  overflow: hidden;
+}
+
 #game {
-  position: absolute;
+  position: fixed;
   inset: 0;
 }
 
@@ -15,10 +20,149 @@
   touch-action: none;
 }
 
-#scene-status {
-  position: absolute;
-  inset-block-start: max(1rem, env(safe-area-inset-top));
-  inset-inline: 1rem;
-  text-align: center;
+.city-hud {
+  position: fixed;
+  inset: env(safe-area-inset-top) env(safe-area-inset-right)
+    env(safe-area-inset-bottom) env(safe-area-inset-left);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: clamp(0.5rem, 3vw, 1rem);
   pointer-events: none;
+}
+
+.city-header,
+.trip-panel,
+.city-controls > * {
+  background-color: #fffdf6;
+  border: 1px solid #173b3052;
+  border-radius: 0.85rem;
+  box-shadow: 0 0.25rem 1rem #12251a40;
+}
+
+.city-header {
+  display: flex;
+  align-self: flex-start;
+  max-width: 100%;
+  gap: 1.15rem;
+  padding: 0.45rem 0.8rem;
+}
+
+.city-header > div {
+  display: grid;
+  gap: 0.1rem;
+}
+
+.city-header span,
+.stop-picker label {
+  font-size: 0.75rem;
+  font-weight: 650;
+  color: #42584d;
+}
+
+#city-time {
+  font-variant-numeric: tabular-nums;
+  font-weight: 750;
+}
+
+.city-dock {
+  margin-block-start: auto;
+  display: grid;
+  gap: 0.6rem;
+}
+
+.trip-panel {
+  box-sizing: border-box;
+  width: min(100%, 28rem);
+  padding: 0.65rem;
+  pointer-events: auto;
+}
+
+.stop-picker {
+  display: grid;
+  gap: 0.25rem;
+  margin-block-end: 0.5rem;
+}
+
+.trip-actions,
+.city-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.city-controls {
+  justify-content: flex-end;
+}
+
+#scene-status {
+  flex: 1 1 9rem;
+  font-size: 0.9rem;
+  font-weight: 580;
+}
+
+button,
+select,
+.road-toggle {
+  box-sizing: border-box;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0.4rem 0.75rem;
+  border: 1px solid #b6c1b6;
+  border-radius: 0.6rem;
+  background: #fffdf6;
+  color: inherit;
+  font: inherit;
+  font-weight: 650;
+}
+
+button,
+.road-toggle {
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.road-toggle {
+  display: flex;
+  gap: 0.3rem;
+  align-items: center;
+}
+
+#depart,
+#retry {
+  background: #165741;
+  border-color: #165741;
+  color: #fff;
+}
+
+button:disabled,
+select:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+
+:is(button, select, input):focus-visible {
+  outline: 2px solid #09632f;
+  outline-offset: 3px;
+}
+
+@media (min-width: 46rem) {
+  .city-dock {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+  }
+
+  .city-controls {
+    grid-area: 1 / 2;
+  }
+
+  .trip-panel {
+    grid-area: 1 / 1;
+  }
+}
+
+.city-hud [hidden] {
+  display: none;
 }

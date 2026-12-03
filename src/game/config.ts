@@ -1,21 +1,20 @@
 import Phaser from "phaser";
-import { SmokeScene } from "./smoke-scene";
 
 export function createGameConfig(
   parent: HTMLElement,
-  reportTaps: (taps: number) => void,
+  scene: Phaser.Scene,
 ): Phaser.Types.Core.GameConfig {
   return {
     type: Phaser.AUTO,
-    backgroundColor: "#141a24",
+    backgroundColor: "#172a27",
     audio: { noAudio: true },
+    input: { activePointers: 2 },
     scale: {
       parent,
-      mode: Phaser.Scale.FIT,
-      autoCenter: Phaser.Scale.CENTER_BOTH,
-      width: 360,
-      height: 640,
+      mode: Phaser.Scale.RESIZE,
+      width: "100%",
+      height: "100%",
     },
-    scene: new SmokeScene(reportTaps),
+    scene,
   };
 }

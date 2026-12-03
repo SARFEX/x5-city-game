@@ -6,11 +6,46 @@
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover"
     >
-    <title>X5 City</title>
+    <title>Выручаем - Герои добрых дел</title>
   </head>
   <body>
-    <main id="game" aria-label="Техническая сцена"></main>
-    <output id="scene-status">Загрузка сцены…</output>
+    <main id="game" aria-label="Карта города"></main>
+    <aside class="city-hud" aria-label="Управление поездкой">
+      <header class="city-header" hidden>
+        <div>
+          <span>Игровое время</span>
+          <time id="city-time">15:40</time>
+        </div>
+        <div>
+          <span>Машина</span>
+          <strong id="car-location"></strong>
+        </div>
+      </header>
+      <div class="city-dock">
+        <nav class="city-controls" aria-label="Управление картой" hidden>
+          <label class="road-toggle" hidden>
+            <input id="show-roads" type="checkbox"> Дороги
+          </label>
+          <button type="button" id="zoom-out" aria-label="Отдалить">−</button>
+          <button type="button" id="zoom-in" aria-label="Приблизить">+</button>
+          <button type="button" id="find-car">К машине</button>
+        </nav>
+        <section class="trip-panel" aria-label="Поездка">
+          <div class="stop-picker" hidden>
+            <label for="destination">Куда едем</label>
+            <select id="destination"></select>
+          </div>
+          <div class="trip-actions">
+            <output id="scene-status">Загружаем карту…</output>
+            <button type="button" id="depart" hidden>Поехать</button>
+            <button type="button" id="skip-drive" hidden>
+              Пропустить поездку
+            </button>
+            <button type="button" id="retry" hidden>Повторить</button>
+          </div>
+        </section>
+      </div>
+    </aside>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
