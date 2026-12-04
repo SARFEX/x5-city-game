@@ -37,7 +37,7 @@ export const wideTurnZones = roadNetwork.nodes
 export const warehouse: CityStop = {
   id: "warehouse",
   label: "Склад X5",
-  position: { x: 431, y: 737 },
+  position: { x: 405, y: 784 },
   parking: { edgeId: "emx5ydes5pziq7", t: 0.28 },
 };
 
@@ -58,7 +58,7 @@ export const stops: readonly CityStop[] = [
   {
     id: "store",
     label: "Пятёрочка",
-    position: { x: 715, y: 869 },
+    position: { x: 741, y: 902 },
     parking: { edgeId: "emx5ycko3kvypz", t: 0.79 },
   },
   {
@@ -70,7 +70,7 @@ export const stops: readonly CityStop[] = [
   {
     id: "tamara",
     label: "Тамара",
-    position: { x: 631, y: 622 },
+    position: { x: 653, y: 622 },
     parking: { edgeId: "emx5ymztba818c", t: 0.43 },
   },
   {

@@ -53,6 +53,7 @@ const mapKey = "city-map";
 const overlayKey = "city-overlay";
 const carKey = "city-car";
 const routeFadeDuration = 220;
+const stopHitRadius = 28;
 
 function stroke(
   graphics: Phaser.GameObjects.Graphics,
@@ -64,11 +65,46 @@ function stroke(
   graphics.strokePath();
 }
 
+function drawStopMarker(graphics: Phaser.GameObjects.Graphics, stop: CityStop) {
+  const { id } = stop;
+  const color =
+    id === "warehouse" ? 0x23643d : id === "store" ? 0xcd2824 : 0x285e91;
+  const paper = 0xfffdf7;
+  graphics
+    .fillStyle(0x1b2b24, 0.65)
+    .fillTriangle(-10, 8, 10, 8, 0, 20)
+    .fillCircle(0, 1, 15)
+    .fillStyle(paper)
+    .fillTriangle(-10, 7, 10, 7, 0, 17)
+    .fillCircle(0, 0, 14)
+    .fillStyle(color)
+    .fillTriangle(-8, 6, 8, 6, 0, 13)
+    .fillCircle(0, 0, 11.5)
+    .fillStyle(paper);
+
+  if (id === "warehouse") {
+    graphics.fillRoundedRect(-6, -5, 12, 10, 1.5);
+    graphics.fillStyle(color).fillRect(-1.5, -5, 3, 4);
+  } else if (id === "store") {
+    graphics.lineStyle(1.5, paper);
+    stroke(graphics, [
+      { x: -3, y: -2 },
+      { x: 0, y: -6 },
+      { x: 3, y: -2 },
+    ]);
+    graphics.fillRoundedRect(-6, -2, 12, 7, 2);
+  } else {
+    graphics.fillTriangle(-7, 0, 7, 0, 0, -6).fillRect(-4, 0, 8, 5);
+    graphics.fillStyle(color).fillRect(-1.25, 1, 2.5, 4);
+  }
+}
+
 export class CityScene extends Phaser.Scene {
   private car!: Phaser.GameObjects.Image;
   private locator!: Phaser.GameObjects.Graphics;
   private roadLines!: Phaser.GameObjects.Graphics;
   private routeLine!: Phaser.GameObjects.Graphics;
+  private stopMarkers: Phaser.GameObjects.Graphics[] = [];
   private readonly pointers = new Map<number, CanvasPointer>();
   private selectedFrame = -1;
   private position: Point;
@@ -132,21 +168,11 @@ export class CityScene extends Phaser.Scene {
       stroke(this.roadLines, road.points);
     }
 
-    for (const stop of stops) {
-      const color =
-        stop.id === "warehouse"
-          ? 0x1e654b
-          : stop.id === "store"
-            ? 0xb93e36
-            : 0x285e91;
-      this.add
-        .circle(stop.position.x, stop.position.y, 13, color)
-        .setStrokeStyle(3, 0xfffff7)
-        .setDepth(5);
-      this.add
-        .circle(stop.position.x, stop.position.y, 3.5, 0xfffff7)
-        .setDepth(6);
-    }
+    this.stopMarkers = stops.map((stop) => {
+      const marker = this.add.graphics(stop.position).setDepth(5);
+      drawStopMarker(marker, stop);
+      return marker;
+    });
 
     this.locator = this.add.graphics().setDepth(7);
     const camera = this.cameras.main;
@@ -385,6 +411,8 @@ export class CityScene extends Phaser.Scene {
     );
     if (!this.followsCar) this.followCenter = center;
     camera.setZoom(zoom).centerOn(center.x, center.y);
+    const markerScale = 1 / Math.max(zoom, 0.6);
+    for (const marker of this.stopMarkers) marker.setScale(markerScale);
   }
 
   private startManualCamera() {
@@ -531,7 +559,7 @@ export class CityScene extends Phaser.Scene {
         if (!pointer || pointer.dragged) return;
         const point = pointOf(event);
         let closest: CityStop | undefined;
-        let distance = 22;
+        let distance = stopHitRadius;
         for (const stop of stops) {
           const screen = this.toScreen(stop.position);
           const candidate = Math.hypot(screen.x - point.x, screen.y - point.y);
