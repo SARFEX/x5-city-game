@@ -43,8 +43,8 @@ function bend(from: Point, corner: Point, to: Point): number {
 }
 
 function travelSpeed({ kind, maneuver }: DrivingSegment): number {
-  if (maneuver) return kind === "arterial" ? 55 : 44;
-  return kind === "arterial" ? 110 : 73;
+  if (maneuver) return kind === "arterial" ? 55 : 33;
+  return kind === "arterial" ? 110 : 55;
 }
 
 function segmentMinutes(segment: DrivingSegment): number {

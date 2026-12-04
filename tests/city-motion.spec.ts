@@ -18,7 +18,7 @@ test("замедляет машину у стыка, плавно меняет �
   const motion = createMotion(segments);
   if (!motion) throw new Error("У маршрута нет траектории");
 
-  expect(motion.duration).toBeGreaterThan(80 / 73);
+  expect(motion.duration).toBeGreaterThan(80 / 55);
   expect(motion.poseAt(0)).toEqual({ position: start, angle: 0 });
   const turn = motion.poseAt(motion.duration / 2);
   expect(turn.position.x).toBeCloseTo(corner.x);
@@ -27,7 +27,7 @@ test("замедляет машину у стыка, плавно меняет �
   expect(motion.poseAt(motion.duration)).toEqual({ position: end, angle: 90 });
 });
 
-test("время зависит от стоимости текущего участка и его пройденной части", () => {
+test("во дворе машина едет медленнее и учитывает стоимость пройденного участка", () => {
   const junction = { x: 110, y: 0 };
   const segments: DrivingSegment[] = [
     {
@@ -37,21 +37,23 @@ test("время зависит от стоимости текущего уча�
     },
     {
       kind: "local",
-      points: [junction, { x: 183, y: 0 }],
+      points: [junction, { x: 220, y: 0 }],
       minutesAtPoints: [0, 5],
     },
   ];
   const motion = createMotion(segments);
   if (!motion) throw new Error("У маршрута нет траектории");
 
-  expect(motion.duration).toBe(2);
+  expect(motion.duration).toBe(3);
+  expect(motion.poseAt(0.5).position.x).toBe(55);
+  expect(motion.poseAt(1.5).position.x - junction.x).toBe(27.5);
   expect(motion.minutesAt(0)).toBe(0);
   expect(motion.minutesAt(0.5)).toBe(1);
   expect(motion.minutesAt(1)).toBe(2);
-  expect(motion.minutesAt(1.5)).toBe(4.5);
-  expect(motion.minutesAt(2)).toBe(7);
+  expect(motion.minutesAt(2)).toBe(4.5);
+  expect(motion.minutesAt(3)).toBe(7);
   expect(motion.remainingAt(1).segments[0]).toBe(segments[1]);
-  expect(motion.remainingAt(2)).toEqual({ minutes: 0, segments: [] });
+  expect(motion.remainingAt(3)).toEqual({ minutes: 0, segments: [] });
 
   const almostArrived = motion.duration - 1e-10;
   const remaining = motion.remainingAt(almostArrived);
@@ -63,9 +65,9 @@ test("время зависит от стоимости текущего уча�
 });
 
 test("повторная остановка на повороте сохраняет траекторию и остаток стоимости", () => {
-  const entry = { x: 73, y: 0 };
-  const turn = { x: 95, y: 0 };
-  const exit = { x: 95, y: 22 };
+  const entry = { x: 66, y: 0 };
+  const turn = { x: 99, y: 0 };
+  const exit = { x: 99, y: 33 };
   const segments: DrivingSegment[] = [
     {
       kind: "local",
@@ -80,14 +82,14 @@ test("повторная остановка на повороте сохраня
     },
     {
       kind: "local",
-      points: [exit, { x: 95, y: 95 }],
+      points: [exit, { x: 99, y: 99 }],
       minutesAtPoints: [0, 2],
     },
   ];
   const motion = createMotion(segments);
   if (!motion) throw new Error("У маршрута нет траектории");
 
-  const stop = 73 / 44 + 0.25;
+  const stop = 2.5;
   const spent = motion.minutesAt(stop);
   const remaining = motion.remainingAt(stop);
   const stoppedPosition = motion.poseAt(stop).position;
@@ -101,19 +103,16 @@ test("повторная остановка на повороте сохраня
   expect(remaining.segments[0].minutesAtPoints?.[1]).toBeCloseTo(0.5);
   expect(remaining.segments[0].minutesAtPoints?.[2]).toBeCloseTo(2.5);
   expect(remaining.segments[1]).toBe(segments[2]);
-  expect(motion.remainingAt(73 / 44 + 0.5).segments[0].points).toEqual([
-    turn,
-    exit,
-  ]);
+  expect(motion.remainingAt(3).segments[0].points).toEqual([turn, exit]);
 
   const resumed = createMotion(remaining.segments);
   if (!resumed) throw new Error("У остатка маршрута нет траектории");
 
   expect(resumed.poseAt(0).position).toEqual(stoppedPosition);
-  expect(resumed.minutesAt(0.5)).toBeCloseTo(1.5);
-  const finalLeg = resumed.remainingAt(0.5);
-  expect(finalLeg.segments[0].points[0]).toEqual(resumed.poseAt(0.5).position);
-  expect(spent + resumed.minutesAt(0.5) + finalLeg.minutes).toBeCloseTo(9);
+  expect(resumed.minutesAt(1)).toBeCloseTo(1.5);
+  const finalLeg = resumed.remainingAt(1);
+  expect(finalLeg.segments[0].points[0]).toEqual(resumed.poseAt(1).position);
+  expect(spent + resumed.minutesAt(1) + finalLeg.minutes).toBeCloseTo(9);
 });
 
 test("за 200 мс останавливает машину, продвигая её всё медленнее", () => {
