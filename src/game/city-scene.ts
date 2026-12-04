@@ -52,6 +52,7 @@ interface CanvasPointer {
 const mapKey = "city-map";
 const overlayKey = "city-overlay";
 const carKey = "city-car";
+const routeFadeDuration = 220;
 
 function stroke(
   graphics: Phaser.GameObjects.Graphics,
@@ -97,7 +98,7 @@ export class CityScene extends Phaser.Scene {
       .image(0, 0, mapKey)
       .setOrigin(0)
       .setDisplaySize(world.width, world.height);
-    this.routeLine = this.add.graphics().setDepth(1);
+    this.routeLine = this.add.graphics().setDepth(1).setAlpha(0);
 
     const atlas = this.textures.get(carKey);
     for (const [index, frame] of carFrames.entries()) {
@@ -156,14 +157,16 @@ export class CityScene extends Phaser.Scene {
   }
 
   showRoute(route: Route | null) {
-    this.routeLine.clear();
+    const line = this.routeLine;
+    this.tweens.killTweensOf(line);
+    line.clear().setAlpha(route ? 1 : 0);
     if (!route) return;
 
     const points = route.segments.flatMap((segment) => segment.points);
-    this.routeLine.lineStyle(9, 0x193b30, 0.82);
-    stroke(this.routeLine, points);
-    this.routeLine.lineStyle(5, 0xcaff66, 0.95);
-    stroke(this.routeLine, points);
+    line.lineStyle(9, 0x193b30, 0.82);
+    stroke(line, points);
+    line.lineStyle(5, 0xcaff66, 0.95);
+    stroke(line, points);
   }
 
   drive(route: DrivingRoute, callbacks: DriveCallbacks) {
@@ -181,6 +184,16 @@ export class CityScene extends Phaser.Scene {
       elapsed: 0,
       braking: null,
     };
+    const line = this.routeLine;
+    if (line.alpha > 0) {
+      this.tweens.add({
+        targets: line,
+        alpha: 0,
+        duration: routeFadeDuration,
+        ease: "Sine.easeInOut",
+        onComplete: () => line.clear(),
+      });
+    }
     this.focusCar();
     callbacks.onTime(0);
   }
@@ -285,7 +298,7 @@ export class CityScene extends Phaser.Scene {
 
     this.locator.clear();
     if (screenX === screen.x && screenY === screen.y) {
-      const carRadius = 11 / camera.zoom;
+      const carRadius = 17 / camera.zoom;
       this.locator.lineStyle(3 / camera.zoom, 0x213c30, 0.95);
       this.locator.strokeCircle(this.position.x, this.position.y, carRadius);
       this.locator.lineStyle(1.5 / camera.zoom, 0xd7ff85, 1);

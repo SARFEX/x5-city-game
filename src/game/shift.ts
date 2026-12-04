@@ -24,7 +24,7 @@ export const orders: readonly Order[] = [
   {
     id: "oksana",
     label: "Оксана",
-    landmark: "Дом за МГУ",
+    landmark: "Пятиэтажка у булочной",
     boxes: 2,
     opensAt: 17 * 60,
   },
@@ -39,7 +39,7 @@ export const orders: readonly Order[] = [
   {
     id: "pavel",
     label: "Павел Ильич",
-    landmark: "Пятиэтажка у булочной",
+    landmark: "Дом за МГУ",
     boxes: 1,
   },
 ];
