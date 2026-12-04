@@ -32,6 +32,7 @@ test("заказы, складская догрузка и частичный и
   const time = page.locator("#city-time");
   await expect(page.locator("#cargo-count")).toHaveText("2 из 2");
   await expect(page.locator(".cargo-slot.is-filled")).toHaveCount(2);
+  await expect(page.locator(".city-progress")).toContainText("Заказы");
   await chooseStop(page, "warehouse");
   await expect(page.locator("#stop-details")).toContainText("На складе 2 из 2");
   await expect(page.getByRole("button", { name: /^Загрузить/ })).toBeDisabled();
@@ -77,6 +78,7 @@ test("заказы, складская догрузка и частичный и
   await travel(page, "pavel");
   await action(page, handOff);
   await expect(page.locator("#cargo-count")).toHaveText("1 из 2");
+  await expect(page.locator(".cargo-slot.is-filled")).toHaveCount(1);
   await expect(page.locator("#order-progress")).toHaveText("1/5");
   await travel(page, "warehouse");
   await action(page, /^Загрузить коробку · 4 мин/);
@@ -97,7 +99,7 @@ test("заказы, складская догрузка и частичный и
   await finish.click();
   await dialog.getByRole("button", { name: "Завершить", exact: true }).click();
   await expect(page.locator("#result-summary")).toContainText(
-    "Адреса 1/5 · Коробки 1/6",
+    "Заказы 1/5 · Коробки 1/6",
   );
   await expect(page.locator("#result-orders")).toContainText(
     "Павел Ильич · 1 из 1 · Доставлено",
@@ -130,6 +132,7 @@ test("две передачи Оксане за разные визиты зак
     /нужен отдельный визит/,
   );
   await expect(page.locator("#cargo-count")).toHaveText("0 из 2");
+  await expect(page.locator(".cargo-slot.is-filled")).toHaveCount(0);
   await expect(page.locator("#order-progress")).toHaveText("3/5");
   await expect(page.locator("#box-progress")).toHaveText("4/6");
   await page.getByRole("button", { name: "Куда едем?" }).click();
@@ -158,7 +161,7 @@ test("две передачи Оксане за разные визиты зак
     page.getByRole("heading", { name: "Все заказы доставлены" }),
   ).toBeVisible();
   await expect(page.locator("#result-summary")).toHaveText(
-    "Адреса 5/5 · Коробки 6/6",
+    "Заказы 5/5 · Коробки 6/6",
   );
   await expect(page.locator("#city-time")).toHaveAttribute(
     "datetime",
@@ -205,7 +208,7 @@ test("объезд у Руслана даёт бонус после выдачи
   await travel(page, "pavel");
   await action(page, handOff);
   await expect(page.locator("#result-summary")).toContainText(
-    "Адреса 5/5 · Коробки 6/6",
+    "Заказы 5/5 · Коробки 6/6",
   );
   await expect(page.locator("#result-summary")).toContainText(
     "+1 · Попутный забор",

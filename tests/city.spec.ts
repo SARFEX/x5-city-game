@@ -8,6 +8,10 @@ async function previewArrival(status: Locator): Promise<string> {
   return (await status.textContent())?.slice(-8) ?? "";
 }
 
+function readDriveProgress(progress: Locator): Promise<number> {
+  return progress.evaluate((element) => (element as HTMLProgressElement).value);
+}
+
 test("превью и полная поездка используют одно время прибытия", async ({
   page,
 }) => {
@@ -22,8 +26,10 @@ test("превью и полная поездка используют одно 
   const status = page.getByRole("status");
   const time = page.locator("#city-time");
   const chooser = page.getByRole("button", { name: "Куда едем?" });
+  const progress = page.getByRole("progressbar", { name: "Прогресс поездки" });
   await expect(canvas).toBeInViewport({ ratio: 0.99 });
   await expect(page.getByRole("button", { name: "Поехать" })).toBeHidden();
+  await expect(progress).toBeHidden();
   await chooseStop(page, "pavel");
   await expect(
     page.getByRole("heading", { name: "Павел Ильич" }),
@@ -46,18 +52,24 @@ test("превью и полная поездка используют одно 
 
   await page.getByRole("button", { name: "Поехать" }).tap();
   await expect(chooser).toBeHidden();
+  await expect(progress).toBeVisible();
+  const initialProgress = await readDriveProgress(progress);
+  await expect
+    .poll(() => readDriveProgress(progress))
+    .toBeGreaterThan(initialProgress);
+  expect(await readDriveProgress(progress)).toBeLessThan(1);
+  await expect(page.locator("#drive-percent")).toHaveText(/^\d{1,2}%$/);
+  await expect(page.locator("#skip-drive")).toHaveCount(0);
   await expect(time).not.toHaveText("15:40");
   await expect(time).not.toHaveAttribute("datetime", eta);
-  await expect(chooser).toBeHidden();
   await expect(status).toHaveText("Прибыли · Павел Ильич", { timeout: 25_000 });
   await expect(time).toHaveAttribute("datetime", eta);
+  await expect(progress).toBeHidden();
   await expect(page.getByRole("button", { name: "Поехать" })).toBeHidden();
   expect(errors).toEqual([]);
 });
 
-test("пропуск проезда применяет только одну поездку и оставляет машину у дома", async ({
-  page,
-}) => {
+test("после фоновой паузы поездка завершается один раз", async ({ page }) => {
   await page.goto("/");
   await chooseStop(page, "pavel");
   const time = page.locator("#city-time");
@@ -71,12 +83,10 @@ test("пропуск проезда применяет только одну п�
   const lifecycle = await page.context().newCDPSession(page);
   await lifecycle.send("Page.setWebLifecycleState", { state: "frozen" });
   await lifecycle.send("Page.setWebLifecycleState", { state: "active" });
-  await page.getByRole("button", { name: "Пропустить поездку" }).tap();
+  await expect(status).toHaveText("Прибыли · Павел Ильич", { timeout: 25_000 });
   await expect(time).toHaveAttribute("datetime", eta);
   await expect(page.locator("#car-location")).toHaveText("Павел Ильич");
-  await expect(
-    page.getByRole("button", { name: "Пропустить поездку" }),
-  ).toBeHidden();
+  await expect(page.locator("#drive-progress")).toBeHidden();
   await chooseStop(page, "warehouse");
   await expect(page.locator("#trip-minutes")).toHaveText(duration);
   const returnEta = await previewArrival(status);
@@ -92,9 +102,7 @@ test("уменьшенное движение завершает тот же п�
   await page.getByRole("button", { name: "Поехать" }).click();
   await expect(page.getByRole("status")).toHaveText("Прибыли · Павел Ильич");
   await expect(page.locator("#city-time")).toHaveAttribute("datetime", eta);
-  await expect(
-    page.getByRole("button", { name: "Пропустить поездку" }),
-  ).toBeHidden();
+  await expect(page.locator("#drive-progress")).toBeHidden();
 });
 
 test("Стоп фиксирует частичное время и позволяет поехать с дороги к другой цели", async ({
@@ -109,16 +117,15 @@ test("Стоп фиксирует частичное время и позвол�
   const status = page.getByRole("status");
   const depart = page.getByRole("button", { name: "Поехать" });
   const stop = page.getByRole("button", { name: "Стоп", exact: true });
-  const skip = page.getByRole("button", { name: "Пропустить поездку" });
+  const progress = page.locator("#drive-progress");
   await depart.tap();
   await expect(time).toHaveText(/^15:4[4-9]$/, { timeout: 10_000 });
-  // Dispatch all three commands in one browser task so the brake cannot finish between clicks.
+  // Dispatch both commands in one browser task so the brake cannot finish between clicks.
   await stop.evaluate((button) => {
     if (!(button instanceof HTMLButtonElement))
       throw new Error("Кнопка «Стоп» недоступна");
     button.click();
     button.click();
-    document.querySelector<HTMLButtonElement>("#skip-drive")?.click();
   });
   await expect(status).toHaveText(/^Остановились · В пути \d+ мин/);
   await expect(page.locator("#car-location")).toHaveText("На дороге");
@@ -126,7 +133,7 @@ test("Стоп фиксирует частичное время и позвол�
   await expect(page.getByRole("button", { name: "Куда едем?" })).toBeFocused();
   await expect(page.locator("#trip-duration")).toBeHidden();
   await expect(stop).toBeHidden();
-  await expect(skip).toBeHidden();
+  await expect(progress).toBeHidden();
 
   const stoppedAt = await time.getAttribute("datetime");
   await chooseStop(page, "warehouse");
@@ -134,8 +141,8 @@ test("Стоп фиксирует частичное время и позвол�
   const eta = await previewArrival(status);
   await page.getByRole("button", { name: "К машине" }).tap();
   expect(await time.getAttribute("datetime")).toBe(stoppedAt);
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await depart.tap();
-  await skip.tap();
   await expect(status).toHaveText("Прибыли · Склад X5");
   await expect(time).toHaveAttribute("datetime", eta);
   expect(errors).toEqual([]);
@@ -150,21 +157,31 @@ test("повторные остановки и осмотр другого ма�
   const time = page.locator("#city-time");
   const depart = page.getByRole("button", { name: "Поехать" });
   const stop = page.getByRole("button", { name: "Стоп", exact: true });
+  const progress = page.locator("#drive-progress");
   const originalEta = await previewArrival(status);
+  let progressBeforeStop = 0;
   for (let i = 0; i < 2; i++) {
     const start = await time.getAttribute("datetime");
     if (!start) throw new Error("У часов нет начального времени");
-    await depart.tap();
+    const departureProgress = await depart.evaluate((button) => {
+      (button as HTMLButtonElement).click();
+      return document.querySelector<HTMLProgressElement>("#drive-progress")
+        ?.value;
+    });
+    expect(departureProgress).toBeGreaterThanOrEqual(progressBeforeStop);
     await expect(time).not.toHaveAttribute("datetime", start);
+    progressBeforeStop = await readDriveProgress(progress);
+    expect(progressBeforeStop).toBeGreaterThan(0);
     await stop.tap();
     await expect(status).toHaveText(/^Остановились/);
+    await expect(progress).toBeHidden();
     await chooseStop(page, "lera");
     expect(await previewArrival(status)).not.toBe(originalEta);
     await chooseStop(page, "pavel");
     await expect(status).toHaveText(`Прибытие в ${originalEta}`);
   }
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await depart.tap();
-  await page.getByRole("button", { name: "Пропустить поездку" }).tap();
   await expect(status).toHaveText("Прибыли · Павел Ильич");
   await expect(time).toHaveAttribute("datetime", originalEta);
 });

@@ -67,7 +67,9 @@ const depart = element<HTMLButtonElement>("#depart");
 const departEta = element("#depart-eta");
 const closeRoute = element<HTMLButtonElement>("#close-route");
 const stopDrive = element<HTMLButtonElement>("#stop-drive");
-const skip = element<HTMLButtonElement>("#skip-drive");
+const driveProgressPanel = element(".drive-progress");
+const driveProgress = element<HTMLProgressElement>("#drive-progress");
+const drivePercent = element("#drive-percent");
 const retry = element<HTMLButtonElement>("#retry");
 const roads = element<HTMLInputElement>("#show-roads");
 const roadToggle = element(".road-toggle");
@@ -139,7 +141,7 @@ function showTripPanel(
   routeRow.hidden = mode !== "preview";
   ordersButton.hidden = mode === "preview" || mode === "driving";
   stopDrive.hidden = mode !== "driving";
-  skip.hidden = mode !== "driving";
+  driveProgressPanel.hidden = mode !== "driving";
   if (mode !== "preview") {
     duration.hidden = true;
     previewDetails.hidden = true;
@@ -369,14 +371,21 @@ depart.addEventListener("click", () => {
   showTripPanel("driving", trip.destination.label);
   renderShift();
   stopDrive.disabled = false;
-  skip.disabled = false;
   carLocation.textContent = "В пути";
-  status.value = `В пути · ${trip.destination.label} · ${formatTime(trip.arrival)}`;
+  status.value = `Прибытие в ${formatTime(trip.arrival)}`;
+  const totalMinutes = trip.graphOffset + trip.route.minutes;
   scene.drive(trip.route, {
     onTime: (spentMinutes) => {
-      if (inProgress === trip) {
-        updateClock(trip.start + spentMinutes);
-      }
+      if (inProgress !== trip) return;
+      updateClock(trip.start + spentMinutes);
+      const ratio =
+        totalMinutes > 0
+          ? Math.min(1, (trip.graphOffset + spentMinutes) / totalMinutes)
+          : 1;
+      driveProgress.value = ratio;
+      const percent = `${Math.floor(ratio * 100)}%`;
+      if (drivePercent.textContent !== percent)
+        drivePercent.textContent = percent;
     },
     onArrival: () => arrive(trip),
     onStop: (stop) => stopOnRoad(trip, stop),
@@ -391,10 +400,7 @@ depart.addEventListener("click", () => {
 stopDrive.addEventListener("click", () => {
   if (!scene.stopDrive()) return;
   stopDrive.disabled = true;
-  skip.disabled = true;
   status.value = "Тормозим…";
 });
-
-skip.addEventListener("click", () => scene.finishDrive());
 
 new Phaser.Game(createGameConfig(parent, scene));

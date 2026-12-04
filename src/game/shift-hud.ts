@@ -201,7 +201,7 @@ export function createShiftHud(handlers: {
         : "Смена завершена";
     const summary = document.createElement("p");
     const reason = shift.endReason === "time" ? "Время вышло. " : "";
-    summary.textContent = `${reason}Адреса ${counts.addresses}/${orders.length} · Коробки ${counts.boxes}/${totalBoxes}`;
+    summary.textContent = `${reason}Заказы ${counts.addresses}/${orders.length} · Коробки ${counts.boxes}/${totalBoxes}`;
     resultSummary.replaceChildren(summary);
     if (shift.bonus) {
       const bonus = document.createElement("p");

@@ -6,7 +6,7 @@
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover"
     >
-    <meta name="theme-color" content="#183b30">
+    <meta name="theme-color" content="#fffdf7">
     <title>Выручаем - Герои добрых дел</title>
   </head>
   <body>
@@ -22,10 +22,12 @@
             <span class="cargo-slot" data-cargo-slot></span>
             <span class="cargo-slot" data-cargo-slot></span>
           </div>
-          <span>Груз <strong id="cargo-count"></strong></span>
+          <span
+            >Кузов <span id="cargo-count" class="visually-hidden"></span></span
+          >
         </div>
         <div class="city-progress">
-          <strong id="order-progress"></strong><span>Адреса</span>
+          <strong id="order-progress"></strong><span>Заказы</span>
         </div>
         <details id="shift-menu" class="shift-menu">
           <summary class="icon-button" aria-label="Меню смены">
@@ -136,14 +138,17 @@
             >
               Куда едем?
             </button>
-            <button
-              type="button"
-              id="skip-drive"
-              aria-label="Сразу к адресу, пропустить поездку"
-              hidden
-            >
-              Сразу к адресу
-            </button>
+            <div class="drive-progress" hidden>
+              <span aria-hidden="true"
+                >В пути <strong id="drive-percent">0%</strong></span
+              >
+              <progress
+                id="drive-progress"
+                aria-label="Прогресс поездки"
+                max="1"
+                value="0"
+              ></progress>
+            </div>
             <button type="button" id="stop-drive" class="primary-button" hidden>
               Стоп
             </button>
