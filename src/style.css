@@ -97,8 +97,46 @@ body {
   justify-content: flex-end;
 }
 
-#scene-status {
+.trip-details {
+  display: grid;
+  gap: 0.2rem;
   flex: 1 1 9rem;
+}
+
+#trip-duration {
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.5rem;
+  color: #165741;
+}
+
+#trip-duration:not([hidden]) {
+  display: flex;
+}
+
+#trip-duration span {
+  font-size: 0.75rem;
+  font-weight: 650;
+}
+
+#trip-minutes {
+  font-size: clamp(1.35rem, 5vw, 1.65rem);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.trip-buttons {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.trip-buttons:has(> button:not([hidden])) {
+  margin-inline-start: auto;
+}
+
+#scene-status {
   font-size: 0.9rem;
   font-weight: 580;
 }
@@ -135,6 +173,17 @@ button,
   background: #165741;
   border-color: #165741;
   color: #fff;
+}
+
+#stop-drive {
+  background: #a92c20;
+  border-color: #a92c20;
+  color: #fff;
+}
+
+#skip-drive {
+  border-color: transparent;
+  font-size: 0.8rem;
 }
 
 button:disabled,

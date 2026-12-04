@@ -17,16 +17,21 @@ test("превью и полная поездка используют одно 
   await expect(canvas).toBeInViewport({ ratio: 0.99 });
   await expect(destination).toHaveValue("pavel");
   await expect(time).toHaveText("15:40");
-  await expect(status).toHaveText("21 мин · Прибытие в 16:01");
+  await expect(page.locator("#trip-duration")).toHaveText(
+    "Время в пути 21 мин",
+  );
+  await expect(status).toHaveText("Прибытие в 16:01");
   await page.getByRole("button", { name: "Приблизить" }).tap();
   await page.getByRole("button", { name: "К машине" }).tap();
   await expect(time).toHaveText("15:40");
-  await expect(status).toHaveText("21 мин · Прибытие в 16:01");
+  await expect(status).toHaveText("Прибытие в 16:01");
 
   await page.getByRole("button", { name: "Поехать" }).tap();
   await expect(destination).toBeDisabled();
-  await expect(time).toHaveText("15:40");
-  await expect(status).toHaveText("Прибыли · Павел Ильич", { timeout: 20_000 });
+  await expect(time).not.toHaveText("15:40");
+  await expect(time).not.toHaveText("16:01");
+  await expect(destination).toBeDisabled();
+  await expect(status).toHaveText("Прибыли · Павел Ильич", { timeout: 25_000 });
   await expect(time).toHaveText("16:01");
   await expect(page.getByRole("button", { name: "Поехать" })).toBeDisabled();
   expect(errors).toEqual([]);
@@ -46,9 +51,8 @@ test("пропуск проезда применяет только одну п�
     page.getByRole("button", { name: "Пропустить поездку" }),
   ).toBeHidden();
   await destination.selectOption("warehouse");
-  await expect(page.getByRole("status")).toHaveText(
-    "21 мин · Прибытие в 16:22",
-  );
+  await expect(page.locator("#trip-minutes")).toHaveText("21 мин");
+  await expect(page.getByRole("status")).toHaveText("Прибытие в 16:22");
   await expect(time).toHaveText("16:01");
 });
 
@@ -61,6 +65,52 @@ test("уменьшенное движение завершает тот же п�
   await expect(
     page.getByRole("button", { name: "Пропустить поездку" }),
   ).toBeHidden();
+});
+
+test("Стоп фиксирует частичное время и позволяет поехать с дороги к другой цели", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+
+  await page.goto("/");
+  const time = page.locator("#city-time");
+  const destination = page.getByLabel("Куда едем");
+  const status = page.getByRole("status");
+  const depart = page.getByRole("button", { name: "Поехать" });
+  const stop = page.getByRole("button", { name: "Стоп", exact: true });
+  const skip = page.getByRole("button", { name: "Пропустить поездку" });
+  await depart.tap();
+  await expect(time).toHaveText(/^15:4[4-9]$/, { timeout: 10_000 });
+  // Dispatch all three commands in one browser task so the brake cannot finish between clicks.
+  await stop.evaluate((button) => {
+    if (!(button instanceof HTMLButtonElement))
+      throw new Error("Кнопка «Стоп» недоступна");
+    button.click();
+    button.click();
+    document.querySelector<HTMLButtonElement>("#skip-drive")?.click();
+  });
+  await expect(status).toHaveText(/^Остановились · В пути \d+ мин/);
+  await expect(page.locator("#car-location")).toHaveText("На дороге");
+  await expect(time).toHaveText(/^15:[45]\d$/);
+  await expect(destination).toHaveValue("");
+  await expect(destination).toBeEnabled();
+  await expect(page.locator("#trip-duration")).toBeHidden();
+  await expect(stop).toBeHidden();
+  await expect(skip).toBeHidden();
+
+  const stoppedAt = await time.textContent();
+  await destination.selectOption("warehouse");
+  await expect(page.locator("#trip-minutes")).toHaveText(/^[1-9]\d? мин$/);
+  const eta = (await status.textContent())?.match(/\d{2}:\d{2}/)?.[0];
+  expect(eta).toBeDefined();
+  await page.getByRole("button", { name: "К машине" }).tap();
+  expect(await time.textContent()).toBe(stoppedAt);
+  await depart.tap();
+  await skip.tap();
+  await expect(status).toHaveText("Прибыли · Склад X5");
+  expect(await time.textContent()).toBe(eta);
+  expect(errors).toEqual([]);
 });
 
 test("щипок и смена ориентации сохраняют превью и игровое время", async ({
@@ -97,7 +147,6 @@ test("щипок и смена ориентации сохраняют прев�
   await expect(page.getByRole("button", { name: "К машине" })).toBeInViewport();
   await expect(destination).toHaveValue("pavel");
   await expect(page.locator("#city-time")).toHaveText("15:40");
-  await expect(page.getByRole("status")).toHaveText(
-    "21 мин · Прибытие в 16:01",
-  );
+  await expect(page.locator("#trip-minutes")).toHaveText("21 мин");
+  await expect(page.getByRole("status")).toHaveText("Прибытие в 16:01");
 });

@@ -33,15 +33,26 @@
         <section class="trip-panel" aria-label="Поездка">
           <div class="stop-picker" hidden>
             <label for="destination">Куда едем</label>
-            <select id="destination"></select>
+            <select id="destination">
+              <option value="" disabled>Выберите остановку</option>
+            </select>
           </div>
           <div class="trip-actions">
-            <output id="scene-status">Загружаем карту…</output>
-            <button type="button" id="depart" hidden>Поехать</button>
-            <button type="button" id="skip-drive" hidden>
-              Пропустить поездку
-            </button>
-            <button type="button" id="retry" hidden>Повторить</button>
+            <div class="trip-details">
+              <div id="trip-duration" hidden>
+                <span>Время в пути</span>
+                <strong id="trip-minutes"></strong>
+              </div>
+              <output id="scene-status">Загружаем карту…</output>
+            </div>
+            <div class="trip-buttons">
+              <button type="button" id="depart" hidden>Поехать</button>
+              <button type="button" id="stop-drive" hidden>Стоп</button>
+              <button type="button" id="skip-drive" hidden>
+                Пропустить поездку
+              </button>
+              <button type="button" id="retry" hidden>Повторить</button>
+            </div>
           </div>
         </section>
       </div>

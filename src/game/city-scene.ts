@@ -6,9 +6,14 @@ import {
   stops,
   world,
 } from "../city/city-data";
-import type { DrivingRoute } from "../city/intersections";
+import type { DrivingRoute, DrivingSegment } from "../city/intersections";
 import type { Point, RoadSegment, Route } from "../city/navigation";
-import { createMotion, nearestCarFrame } from "./city-motion";
+import {
+  brakingDuration,
+  brakingTravelTime,
+  createMotion,
+  nearestCarFrame,
+} from "./city-motion";
 
 interface CitySceneOptions {
   roads: readonly RoadSegment[];
@@ -18,10 +23,23 @@ interface CitySceneOptions {
   onLoadError: () => void;
 }
 
+export interface DriveStop {
+  progress: number;
+  position: Point;
+  segment: DrivingSegment;
+}
+
+interface DriveCallbacks {
+  onProgress: (progress: number) => void;
+  onArrival: () => void;
+  onStop: (stop: DriveStop) => void;
+}
+
 interface Drive {
   motion: NonNullable<ReturnType<typeof createMotion>>;
-  onArrival: () => void;
+  callbacks: DriveCallbacks;
   elapsed: number;
+  braking: { startedAt: number; elapsed: number } | null;
 }
 
 interface CanvasPointer {
@@ -132,15 +150,7 @@ export class CityScene extends Phaser.Scene {
 
   update(_time: number, delta: number) {
     if (!this.car) return;
-    if (this.trip) {
-      this.trip.elapsed = Math.min(
-        this.trip.motion.duration,
-        this.trip.elapsed + delta / 1000,
-      );
-      const pose = this.trip.motion.poseAt(this.trip.elapsed);
-      this.moveCar(pose.position, pose.angle);
-      if (this.trip.elapsed >= this.trip.motion.duration) this.finishDrive();
-    }
+    if (this.trip) this.updateDrive(this.trip, delta / 1000);
     this.drawLocator();
   }
 
@@ -155,25 +165,29 @@ export class CityScene extends Phaser.Scene {
     stroke(this.routeLine, points);
   }
 
-  drive(route: DrivingRoute, onArrival: () => void) {
+  drive(route: DrivingRoute, callbacks: DriveCallbacks) {
     if (this.trip) return;
     const motion = createMotion(route.segments);
     if (!motion) {
-      onArrival();
+      callbacks.onProgress(1);
+      callbacks.onArrival();
       return;
     }
-    this.trip = { motion, onArrival, elapsed: 0 };
+    this.trip = { motion, callbacks, elapsed: 0, braking: null };
     this.focusCar();
+    callbacks.onProgress(0);
+  }
+
+  stopDrive(): boolean {
+    const trip = this.trip;
+    if (!trip || trip.braking) return false;
+    trip.braking = { startedAt: trip.elapsed, elapsed: 0 };
+    return true;
   }
 
   finishDrive() {
     const trip = this.trip;
-    if (!trip) return;
-    this.trip = null;
-    const pose = trip.motion.poseAt(trip.motion.duration);
-    this.moveCar(pose.position, pose.angle);
-    if (this.followsCar) this.focusCar();
-    trip.onArrival();
+    if (trip && !trip.braking) this.arrive(trip);
   }
 
   zoomBy(factor: number) {
@@ -188,6 +202,43 @@ export class CityScene extends Phaser.Scene {
 
   setRoadsVisible(visible: boolean) {
     this.roadLines.setVisible(visible);
+  }
+
+  private updateDrive(trip: Drive, delta: number) {
+    const { braking, motion, callbacks } = trip;
+    if (braking) {
+      braking.elapsed += delta;
+      trip.elapsed = braking.startedAt + brakingTravelTime(braking.elapsed);
+    } else {
+      trip.elapsed += delta;
+    }
+
+    if (trip.elapsed >= motion.duration) {
+      this.arrive(trip);
+      return;
+    }
+
+    const { position, angle } = motion.poseAt(trip.elapsed);
+    this.moveCar(position, angle);
+    const progress = trip.elapsed / motion.duration;
+    const stopped = braking && braking.elapsed >= brakingDuration;
+    if (stopped) this.trip = null;
+    callbacks.onProgress(progress);
+    if (stopped) {
+      callbacks.onStop({
+        progress,
+        position,
+        segment: motion.segmentAt(trip.elapsed),
+      });
+    }
+  }
+
+  private arrive(trip: Drive) {
+    const { position, angle } = trip.motion.poseAt(trip.motion.duration);
+    this.moveCar(position, angle);
+    this.trip = null;
+    trip.callbacks.onProgress(1);
+    trip.callbacks.onArrival();
   }
 
   private moveCar(position: Point, angle: number) {

@@ -75,7 +75,7 @@ export function applyArterialLanes(route: Route, worldHeight: number): Route {
       : undefined;
 
     return {
-      kind: segment.kind,
+      ...segment,
       points: points.map((point, i) => {
         const distance = distances[index][i];
         const fromStart = beforeSegment[index] + distance;

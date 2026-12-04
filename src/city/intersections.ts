@@ -138,7 +138,18 @@ function connector(
   const bothArterial =
     incoming.segment.kind === "arterial" &&
     outgoing.segment.kind === "arterial";
-  return { kind: bothArterial ? "arterial" : "local", maneuver: true, points };
+  const sourceEdges = [
+    ...new Set([
+      ...(incoming.segment.sourceEdges ?? []),
+      ...(outgoing.segment.sourceEdges ?? []),
+    ]),
+  ];
+  return {
+    kind: bothArterial ? "arterial" : "local",
+    maneuver: true,
+    points,
+    sourceEdges,
+  };
 }
 
 function findTurn(
@@ -202,7 +213,7 @@ export function roundIntersections(
     const exit = turns[index];
     if (entry || exit) {
       segments.push({
-        kind: road.segment.kind,
+        ...road.segment,
         points: [
           entry?.curve.points.at(-1) ?? road.segment.points[0],
           ...intermediatePoints(

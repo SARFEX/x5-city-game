@@ -13,6 +13,7 @@ export type RoadKind = "arterial" | "local";
 export interface RoadSegment {
   kind: RoadKind;
   points: readonly Point[];
+  sourceEdges?: readonly string[];
 }
 
 export interface Route {
@@ -23,6 +24,7 @@ export interface Route {
 export interface RoadGraph {
   roads: readonly RoadSegment[];
   pointAt(parking: Parking): Point;
+  nearestParking(position: Point, sourceEdges: readonly string[]): Parking;
   findRoute(from: Parking, to: Parking): Route | null;
 }
 
@@ -105,7 +107,7 @@ function sliceSegment(edge: RoadEdge, start: number, end: number): RoadSegment {
     if (t > start && t < end) points.push(samples[i]);
   }
   points.push(pointOnCurve(edge.curve, end));
-  return { kind: edge.segment.kind, points };
+  return { ...edge.segment, points };
 }
 
 function parkingCut(edge: RoadEdge, { t, edgeId }: Parking): Cut {
@@ -146,7 +148,7 @@ function shortestRoute(
         segments.push(
           step.reversed
             ? {
-                kind: step.segment.kind,
+                ...step.segment,
                 points: [...step.segment.points].reverse(),
               }
             : step.segment,
@@ -228,12 +230,12 @@ export function createRoadGraph(data: unknown): RoadGraph {
       b: edge.b,
       bidirectional: edge.bidirectional,
       curve,
-      segment: { kind: edge.kind, points },
+      segment: { kind: edge.kind, points, sourceEdges: [edge.id] },
       minutes: pathLength(points) / pixelsPerMinute[edge.kind],
     });
   }
 
-  function getEdge({ edgeId }: Parking): RoadEdge {
+  function getEdge(edgeId: string): RoadEdge {
     const edge = edges.get(edgeId);
     if (!edge) throw new RangeError(`Unknown road ${edgeId}`);
     return edge;
@@ -242,12 +244,47 @@ export function createRoadGraph(data: unknown): RoadGraph {
   return {
     roads: Array.from(edges.values(), (edge) => edge.segment),
     pointAt(parking) {
-      const edge = getEdge(parking);
+      const edge = getEdge(parking.edgeId);
       return pointOnCurve(edge.curve, parkingCut(edge, parking).t);
     },
+    nearestParking(position, sourceEdges) {
+      let nearest: Parking | undefined;
+      let nearestDistance = Number.POSITIVE_INFINITY;
+      for (const edgeId of sourceEdges) {
+        const { points } = getEdge(edgeId).segment;
+        const intervals = points.length - 1;
+        for (let i = 0; i < intervals; i++) {
+          const a = points[i];
+          const b = points[i + 1];
+          const x = b.x - a.x;
+          const y = b.y - a.y;
+          const lengthSquared = x * x + y * y;
+          const progress = lengthSquared
+            ? Math.max(
+                0,
+                Math.min(
+                  1,
+                  ((position.x - a.x) * x + (position.y - a.y) * y) /
+                    lengthSquared,
+                ),
+              )
+            : 0;
+          const distance = Math.hypot(
+            position.x - a.x - x * progress,
+            position.y - a.y - y * progress,
+          );
+          if (distance < nearestDistance) {
+            nearestDistance = distance;
+            nearest = { edgeId, t: (i + progress) / intervals };
+          }
+        }
+      }
+      if (!nearest) throw new RangeError("No source road for parking");
+      return nearest;
+    },
     findRoute(from, to) {
-      const fromEdge = getEdge(from);
-      const toEdge = getEdge(to);
+      const fromEdge = getEdge(from.edgeId);
+      const toEdge = getEdge(to.edgeId);
       const start = parkingCut(fromEdge, from);
       const destination = parkingCut(toEdge, to);
       if (

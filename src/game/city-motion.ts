@@ -2,10 +2,19 @@ import type { DrivingSegment } from "../city/intersections";
 import type { Point } from "../city/navigation";
 
 interface MotionStep {
+  segment: DrivingSegment;
   from: Point;
   to: Point;
   end: number;
   duration: number;
+}
+
+export const brakingDuration = 0.2;
+
+export function brakingTravelTime(elapsed: number): number {
+  const progress = Math.min(elapsed / brakingDuration, 1);
+  // Integrate speed as it falls linearly from full speed to zero.
+  return (brakingDuration / 2) * progress * (2 - progress);
 }
 
 export function nearestCarFrame(
@@ -67,15 +76,13 @@ export function createMotion(segments: readonly DrivingSegment[]) {
         exitSlowdown * Math.max(0, 1 - (points.length - 1 - i) / 4);
       const duration = (length / speed) * (1 + slowdown);
       total += duration;
-      steps.push({ from, to, end: total, duration });
+      steps.push({ segment, from, to, end: total, duration });
     }
   }
 
   if (steps.length === 0) return null;
 
-  function positionAt(time: number): Point {
-    if (time <= 0) return steps[0].from;
-    if (time >= total) return steps[steps.length - 1].to;
+  function stepAt(time: number): MotionStep {
     let start = 0;
     let end = steps.length - 1;
     while (start < end) {
@@ -83,7 +90,13 @@ export function createMotion(segments: readonly DrivingSegment[]) {
       if (time <= steps[middle].end) end = middle;
       else start = middle + 1;
     }
-    const step = steps[start];
+    return steps[start];
+  }
+
+  function positionAt(time: number): Point {
+    if (time <= 0) return steps[0].from;
+    if (time >= total) return steps[steps.length - 1].to;
+    const step = stepAt(time);
     const progress = (time - step.end + step.duration) / step.duration;
     return {
       x: step.from.x + (step.to.x - step.from.x) * progress,
@@ -93,6 +106,9 @@ export function createMotion(segments: readonly DrivingSegment[]) {
 
   return {
     duration: total,
+    segmentAt(time: number) {
+      return stepAt(time).segment;
+    },
     poseAt(time: number) {
       const before = positionAt(time - 0.14);
       const after = positionAt(time + 0.14);
