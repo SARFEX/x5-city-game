@@ -6,6 +6,7 @@ import {
   stops,
   world,
 } from "../city/city-data";
+import type { DrivingRoute } from "../city/intersections";
 import type { Point, RoadSegment, Route } from "../city/navigation";
 import { createMotion, nearestCarFrame } from "./city-motion";
 
@@ -154,7 +155,7 @@ export class CityScene extends Phaser.Scene {
     stroke(this.routeLine, points);
   }
 
-  drive(route: Route, onArrival: () => void) {
+  drive(route: DrivingRoute, onArrival: () => void) {
     if (this.trip) return;
     const motion = createMotion(route.segments);
     if (!motion) {

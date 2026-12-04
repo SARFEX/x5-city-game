@@ -1,4 +1,5 @@
-import type { Point, RoadSegment } from "../city/navigation";
+import type { DrivingSegment } from "../city/intersections";
+import type { Point } from "../city/navigation";
 
 interface MotionStep {
   from: Point;
@@ -30,28 +31,40 @@ function bend(from: Point, corner: Point, to: Point): number {
   );
 }
 
-export function createMotion(segments: readonly RoadSegment[]) {
+function travelSpeed({ kind, maneuver }: DrivingSegment): number {
+  if (maneuver) return kind === "arterial" ? 55 : 44;
+  return kind === "arterial" ? 110 : 73;
+}
+
+export function createMotion(segments: readonly DrivingSegment[]) {
   const steps: MotionStep[] = [];
   let total = 0;
 
   for (const [index, segment] of segments.entries()) {
     const points = segment.points;
-    const previous = segments[index - 1]?.points.at(-2);
-    const following = segments[index + 1]?.points[1];
+    const previousSegment = segments[index - 1];
+    const followingSegment = segments[index + 1];
+    const previous = previousSegment?.points.at(-2);
+    const following = followingSegment?.points[1];
     const entryBend = previous ? bend(previous, points[0], points[1]) : 0;
     const exitBend = following
       ? bend(points[points.length - 2], points[points.length - 1], following)
       : 0;
-    const speed = segment.kind === "arterial" ? 110 : 73;
+    const speed = travelSpeed(segment);
+    const entrySlowdown = previousSegment?.maneuver
+      ? speed / travelSpeed(previousSegment) - 1
+      : entryBend / Math.PI;
+    const exitSlowdown = followingSegment?.maneuver
+      ? speed / travelSpeed(followingSegment) - 1
+      : exitBend / Math.PI;
     for (let i = 1; i < points.length; i++) {
       const from = points[i - 1];
       const to = points[i];
       const length = Math.hypot(to.x - from.x, to.y - from.y);
       if (length === 0) continue;
       const slowdown =
-        (entryBend * Math.max(0, 1 - (i - 1) / 4) +
-          exitBend * Math.max(0, 1 - (points.length - 1 - i) / 4)) /
-        Math.PI;
+        entrySlowdown * Math.max(0, 1 - (i - 1) / 4) +
+        exitSlowdown * Math.max(0, 1 - (points.length - 1 - i) / 4);
       const duration = (length / speed) * (1 + slowdown);
       total += duration;
       steps.push({ from, to, end: total, duration });

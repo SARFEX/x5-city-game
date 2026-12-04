@@ -5,17 +5,19 @@ import {
   roadData,
   stops,
   warehouse,
+  wideTurnZones,
   world,
 } from "./city/city-data";
 import { applyArterialLanes } from "./city/driving-lanes";
-import { createRoadGraph, type Route } from "./city/navigation";
+import { type DrivingRoute, roundIntersections } from "./city/intersections";
+import { createRoadGraph } from "./city/navigation";
 import { CityScene } from "./game/city-scene";
 import { createGameConfig } from "./game/config";
 import "./style.css";
 
 interface Trip {
   destination: CityStop;
-  route: Route;
+  route: DrivingRoute;
   arrival: number;
 }
 
@@ -62,7 +64,11 @@ function selectStop(stop: CityStop) {
   preview = route?.minutes
     ? {
         destination: stop,
-        route: applyArterialLanes(route, world.height),
+        route: roundIntersections(
+          applyArterialLanes(route, world.height),
+          world.height,
+          wideTurnZones,
+        ),
         arrival: minute + route.minutes,
       }
     : null;

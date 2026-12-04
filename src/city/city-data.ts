@@ -28,6 +28,11 @@ export const world = { width: 928, height: 1646, overlayOffsetY: 0 };
 export const roadData: unknown = roadNetwork;
 export const carFrames: readonly CarFrame[] = calibration.frames;
 
+// The wide intersection south of X5 has room for a deeper turnaround.
+export const wideTurnZones = roadNetwork.nodes
+  .filter(({ id }) => id === "n57")
+  .map((center) => ({ center, maxSetback: 50 }));
+
 export const warehouse: CityStop = {
   id: "warehouse",
   label: "Склад X5",
