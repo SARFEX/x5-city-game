@@ -5,7 +5,9 @@ import {
   roadData,
   stops,
   warehouse,
+  world,
 } from "./city/city-data";
+import { applyArterialLanes } from "./city/driving-lanes";
 import { createRoadGraph, type Route } from "./city/navigation";
 import { CityScene } from "./game/city-scene";
 import { createGameConfig } from "./game/config";
@@ -58,7 +60,11 @@ function selectStop(stop: CityStop) {
   destinationSelect.value = stop.id;
   const route = graph.findRoute(currentStop.parking, stop.parking);
   preview = route?.minutes
-    ? { destination: stop, route, arrival: minute + route.minutes }
+    ? {
+        destination: stop,
+        route: applyArterialLanes(route, world.height),
+        arrival: minute + route.minutes,
+      }
     : null;
   scene.showRoute(preview?.route ?? null);
   depart.disabled = !preview;
