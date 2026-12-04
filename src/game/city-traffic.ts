@@ -19,11 +19,13 @@ interface TrafficVehicle extends VehiclePose {
   retreatTo: number;
   yieldingToPlayer: boolean;
   yieldingTo: TrafficVehicle | null;
+  fadeRemaining: number | null;
 }
 
 interface TrafficPath {
   index: number;
   motion: NonNullable<ReturnType<typeof createMotion>>;
+  entrance: Envelope;
   lanes: Map<string, LaneSample[]> | null;
 }
 
@@ -45,8 +47,11 @@ const projectionY = 0.62;
 const laneCellSize = 32;
 const trafficLimit = 12;
 const headway = 0.36;
-const regionalRotation = ["north", "west", null] as const;
+const yieldDelay = 0.65;
+const blockedTripLimit = 3.5;
+const regionalRotation = ["north", "center", "west", "center", null] as const;
 export const trafficCarScale = 0.78;
+export const trafficFadeDuration = 0.3;
 
 export function vehicleScale(point: Point, worldHeight: number): number {
   const depth = Math.max(0, Math.min(1, point.y / worldHeight));
@@ -273,18 +278,19 @@ export function createCityTraffic(
 ) {
   const paths: TrafficPath[] = routes.flatMap((route, index) => {
     const motion = createMotion(route.segments, worldHeight);
-    return motion ? [{ index, motion, lanes: null }] : [];
+    if (!motion) return [];
+    const pose = motion.poseAt(0);
+    const entrance = sweptShape(pose, pose, worldHeight, trafficCarScale);
+    return [{ index, motion, entrance, lanes: null }];
   });
-  const regionalPaths = new Map<TrafficRegion, TrafficPath[]>([
-    [
-      "north",
-      paths.filter(({ index }) => routes[index].regions?.includes("north")),
-    ],
-    [
-      "west",
-      paths.filter(({ index }) => routes[index].regions?.includes("west")),
-    ],
-  ]);
+  const regionalPaths = new Map<TrafficRegion, TrafficPath[]>(
+    [...new Set(regionalRotation.filter((region) => region !== null))].map(
+      (region) => [
+        region,
+        paths.filter(({ index }) => routes[index].regions?.includes(region)),
+      ],
+    ),
+  );
   let vehicles: TrafficVehicle[] = [];
   let nextId = 0;
   let nextSpawn = 0.25;
@@ -306,14 +312,7 @@ export function createCityTraffic(
   }
 
   function spawn(player: Envelope, occupied: readonly Envelope[]) {
-    if (
-      vehicles.length >= trafficLimit ||
-      !paths.length ||
-      modelCount < 1 ||
-      playerWait >= 0.65 ||
-      vehicles.some(({ backingUp }) => backingUp)
-    )
-      return;
+    if (vehicles.length >= trafficLimit) return;
     const region = regionalRotation[spawnSlot];
     const preferred = region ? regionalPaths.get(region) : undefined;
     if (
@@ -332,16 +331,19 @@ export function createCityTraffic(
     const first = Math.floor(random() * candidates.length);
     for (let offset = 0; offset < candidates.length; offset++) {
       const path = candidates[(first + offset) % candidates.length];
-      const pose = path.motion.poseAt(0);
-      const start = sweptShape(pose, pose, worldHeight, trafficCarScale);
       if (
-        overlap(start, player) ||
-        occupied.some((shape) => overlap(start, shape)) ||
-        vehicles.some((vehicle) => opposingRoute(vehicle.path, path))
+        overlap(path.entrance, player) ||
+        occupied.some((shape) => overlap(path.entrance, shape)) ||
+        vehicles.some(
+          (vehicle) =>
+            opposingRoute(vehicle.path, path) ||
+            (vehicle.backingUp &&
+              overlap(vehicle.path.entrance, path.entrance)),
+        )
       )
         continue;
       vehicles.push({
-        ...pose,
+        ...path.motion.poseAt(0),
         id: nextId++,
         model: Math.floor(random() * modelCount),
         path,
@@ -352,6 +354,7 @@ export function createCityTraffic(
         retreatTo: 0,
         yieldingToPlayer: false,
         yieldingTo: null,
+        fadeRemaining: null,
       });
       return true;
     }
@@ -359,7 +362,11 @@ export function createCityTraffic(
   }
 
   return {
-    get vehicles(): readonly (VehiclePose & { id: number; model: number })[] {
+    get vehicles(): readonly (VehiclePose & {
+      id: number;
+      model: number;
+      fadeRemaining: number | null;
+    })[] {
       return vehicles;
     },
     reset() {
@@ -387,7 +394,10 @@ export function createCityTraffic(
       const approach = playerAhead
         ? sweptShape(playerFrom, playerAhead, worldHeight)
         : wanted;
-      let blockerIndex = occupied.findIndex((shape) => overlap(shape, wanted));
+      const immediateBlocker = occupied.findIndex((shape) =>
+        overlap(shape, wanted),
+      );
+      let blockerIndex = immediateBlocker;
       if (blockerIndex < 0 && playerAhead) {
         const direction = subtract(playerAhead.position, playerFrom.position);
         blockerIndex = occupied.findIndex(
@@ -398,14 +408,26 @@ export function createCityTraffic(
             ) > 0 && overlap(shape, approach),
         );
       }
-      const playerClear = blockerIndex < 0;
+      playerWait = blockerIndex < 0 ? 0 : playerWait + delta;
+      // After a prolonged wait, only an occupied next step can stop the player.
+      // A conservative lookahead around a tight bend can hold otherwise safe moves.
+      const playerClear =
+        blockerIndex < 0 ||
+        (immediateBlocker < 0 && playerWait >= blockedTripLimit);
       const player = playerClear
         ? wanted
         : sweptShape(playerFrom, playerFrom, worldHeight);
-      playerWait = playerClear ? 0 : playerWait + delta;
+      if (immediateBlocker >= 0 && playerWait >= blockedTripLimit) {
+        // The NPC stays solid until the fade ends, so recovery cannot overlap cars.
+        vehicles[immediateBlocker].fadeRemaining ??= trafficFadeDuration;
+      }
 
       const blockedBy = vehicles.map(() => -1);
       for (const [index, vehicle] of vehicles.entries()) {
+        if (vehicle.fadeRemaining !== null) {
+          vehicle.fadeRemaining -= delta;
+          continue;
+        }
         const { motion } = vehicle.path;
         const hitsTraffic = (shape: Envelope) =>
           occupied.some(
@@ -416,16 +438,24 @@ export function createCityTraffic(
           motion.poseAt(
             Math.min(motion.duration, Math.max(0, vehicle.elapsed + ahead)),
           );
+        const sweptTo = (ahead: number) =>
+          sweptShape(vehicle, at(ahead), worldHeight, trafficCarScale);
         const isClear = (ahead: number) => {
-          const shape = sweptShape(
-            vehicle,
-            at(ahead),
-            worldHeight,
-            trafficCarScale,
-          );
+          const shape = sweptTo(ahead);
           return !overlap(shape, player) && !hitsTraffic(shape);
         };
         const target = vehicle.cruise * headway;
+        if (
+          blockerIndex === index &&
+          !playerClear &&
+          playerWait >= yieldDelay &&
+          !vehicle.yieldingToPlayer &&
+          overlap(sweptTo(target), player)
+        ) {
+          vehicle.backingUp = true;
+          vehicle.retreatTo = vehicle.elapsed;
+          vehicle.yieldingToPlayer = true;
+        }
         const headwayClear = isClear(target);
         const stepAhead = vehicle.cruise * delta;
         const retreatStep = -0.15 * delta;
@@ -436,7 +466,9 @@ export function createCityTraffic(
             !overlap(occupied[index], approach)) &&
             vehicle.elapsed <= vehicle.retreatTo &&
             headwayClear) ||
-            (!isClear(retreatStep) && isClear(stepAhead)))
+            (!vehicle.yieldingToPlayer &&
+              !isClear(retreatStep) &&
+              isClear(stepAhead)))
         ) {
           vehicle.backingUp = false;
           vehicle.yieldingToPlayer = false;
@@ -451,26 +483,10 @@ export function createCityTraffic(
         );
         let advance = vehicle.pace * delta;
         if (!isClear(advance)) {
-          const attempted = sweptShape(
-            vehicle,
-            at(advance),
-            worldHeight,
-            trafficCarScale,
-          );
+          const attempted = sweptTo(advance);
           blockedBy[index] = occupied.findIndex(
             (shape, other) => other !== index && overlap(shape, attempted),
           );
-          if (
-            blockerIndex === index &&
-            playerWait >= 0.65 &&
-            overlap(attempted, player)
-          ) {
-            // A car already ahead in the same lane should continue clearing
-            // the junction. Reversing towards the following player would jam it.
-            vehicle.backingUp = true;
-            vehicle.retreatTo = vehicle.elapsed;
-            vehicle.yieldingToPlayer = true;
-          }
           if (vehicle.pace > 0) vehicle.pace = 0;
           advance = 0;
           if (vehicle.backingUp) {
@@ -479,12 +495,7 @@ export function createCityTraffic(
               // A follower on the same lane may have queued too close for
               // the first car to back out. It backs up in turn.
               const from = axis(vehicle, worldHeight, trafficCarScale);
-              const shape = sweptShape(
-                vehicle,
-                at(retreatStep),
-                worldHeight,
-                trafficCarScale,
-              );
+              const shape = sweptTo(retreatStep);
               for (const [otherIndex, other] of vehicles.entries()) {
                 if (
                   other === vehicle ||
@@ -552,8 +563,12 @@ export function createCityTraffic(
       }
 
       vehicles = vehicles.filter((vehicle) => {
-        const { elapsed, path, backingUp } = vehicle;
-        if (elapsed < path.motion.duration && !(backingUp && elapsed === 0))
+        const { elapsed, path, backingUp, fadeRemaining } = vehicle;
+        if (
+          (fadeRemaining === null || fadeRemaining > 0) &&
+          elapsed < path.motion.duration &&
+          !(backingUp && elapsed === 0)
+        )
           return true;
         vehicle.backingUp = false;
         return false;

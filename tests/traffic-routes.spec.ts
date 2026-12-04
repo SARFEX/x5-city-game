@@ -89,9 +89,10 @@ test("все магистрали и сквозные дворовые прое�
   }
 });
 
-test("приоритетные маршруты проходят по верхней набережной и западным магистралям", () => {
+test("приоритетные маршруты проходят по верхней набережной, западным магистралям и центру", () => {
   const north = routes.filter(({ regions }) => regions.includes("north"));
   const west = routes.filter(({ regions }) => regions.includes("west"));
+  const center = routes.filter(({ regions }) => regions.includes("center"));
 
   expect(north.length).toBeGreaterThanOrEqual(4);
   expect(
@@ -105,5 +106,14 @@ test("приоритетные маршруты проходят по верхн
   expect(west.some(({ roadIds }) => roadIds.includes("emx56l2xkwrzcz"))).toBe(
     true,
   );
+  expect(
+    center.some(
+      ({ roadIds, regions }) =>
+        roadIds.includes("e57") &&
+        roadIds.includes("e128") &&
+        regions.length === 1,
+    ),
+  ).toBe(true);
+  expect(center.some(({ regions }) => regions.includes("west"))).toBe(true);
   expect(routes.some(({ regions }) => regions.length === 0)).toBe(true);
 });

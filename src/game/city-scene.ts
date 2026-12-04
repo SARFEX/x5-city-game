@@ -19,6 +19,7 @@ import {
 import {
   createCityTraffic,
   trafficCarScale,
+  trafficFadeDuration,
   vehicleScale,
 } from "./city-traffic";
 
@@ -411,7 +412,8 @@ export class CityScene extends Phaser.Scene {
 
   private renderTraffic() {
     const visible = new Set<number>();
-    for (const { id, model, position, angle } of this.traffic?.vehicles ?? []) {
+    for (const { id, model, position, angle, fadeRemaining } of this.traffic
+      ?.vehicles ?? []) {
       visible.add(id);
       let image = this.trafficImages.get(id);
       if (!image) {
@@ -424,6 +426,8 @@ export class CityScene extends Phaser.Scene {
         this.trafficImages.set(id, image);
       }
       this.setCarPose(image, position, angle, trafficCarScale);
+      if (fadeRemaining !== null)
+        image.setAlpha(fadeRemaining / trafficFadeDuration);
     }
     for (const [id, image] of this.trafficImages) {
       if (visible.has(id)) continue;

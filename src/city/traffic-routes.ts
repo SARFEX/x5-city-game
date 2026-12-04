@@ -27,12 +27,17 @@ const parkingClearance = 36;
 // the avenue at the edge without including the central warehouse junction.
 const upperRoadFraction = 0.19;
 const westRoadBoundary = 250;
+// The warehouse and the main junction between the eastern arc and western avenues.
+const centralRoadLeft = 290;
+const centralRoadRight = 600;
+const centralRoadTopFraction = 0.49;
+const centralRoadBottomFraction = 0.64;
 const minimumRegionalDistance = 150;
 // Both sides of the pavilion in the southern residential quarter lead through.
 const southDirectRoad = "emx5yvfqkdj6ke";
 const southPavilionRoads = ["emx5ytwmdh6gkr", "emx5zjyiv30xxz"];
 
-export type TrafficRegion = "north" | "west";
+export type TrafficRegion = "north" | "west" | "center";
 
 export interface TrafficRoute extends DrivingRoute {
   roadIds: readonly string[];
@@ -42,20 +47,33 @@ export interface TrafficRoute extends DrivingRoute {
 function regionsAlong(route: GraphRoute, worldHeight: number): TrafficRegion[] {
   let north = 0;
   let west = 0;
+  let center = 0;
+  const centralRoadTop = worldHeight * centralRoadTopFraction;
+  const centralRoadBottom = worldHeight * centralRoadBottomFraction;
   for (const { kind, points } of route.segments) {
     if (kind !== "arterial") continue;
     for (let i = 1; i < points.length; i++) {
       const { x, y } = points[i];
       const previous = points[i - 1];
       const distance = Math.hypot(x - previous.x, y - previous.y);
-      if ((y + previous.y) / 2 <= worldHeight * upperRoadFraction)
-        north += distance;
-      if ((x + previous.x) / 2 <= westRoadBoundary) west += distance;
+      const midpointX = (x + previous.x) / 2;
+      const midpointY = (y + previous.y) / 2;
+      if (midpointY <= worldHeight * upperRoadFraction) north += distance;
+      if (midpointX <= westRoadBoundary) west += distance;
+      if (
+        midpointX >= centralRoadLeft &&
+        midpointX <= centralRoadRight &&
+        midpointY >= centralRoadTop &&
+        midpointY <= centralRoadBottom
+      ) {
+        center += distance;
+      }
     }
   }
   const regions: TrafficRegion[] = [];
   if (north >= minimumRegionalDistance) regions.push("north");
   if (west >= minimumRegionalDistance) regions.push("west");
+  if (center >= minimumRegionalDistance) regions.push("center");
   return regions;
 }
 
