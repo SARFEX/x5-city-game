@@ -39,7 +39,9 @@ test("заказы, складская догрузка и частичный и
   await toggle.press("Enter");
   const list = page.getByRole("region", { name: "Список заказов" });
   await expect(list.getByRole("button")).toHaveCount(5);
-  await list.getByRole("button", { name: /Оксана.*0 из 2.*17:00/ }).click();
+  await list
+    .getByRole("button", { name: /Оксана.*Дом за МГУ.*0 из 2.*17:00/ })
+    .click();
   await expect(page.getByLabel("Куда едем")).toHaveValue("oksana");
   await expect(page.locator("#stop-preview")).toHaveText(
     /До 17:00 придётся подождать/,
@@ -85,33 +87,8 @@ test("две передачи Оксане за разные визиты зак
   page,
 }) => {
   await page.goto("/");
-  await travel(page, "tamara");
+  await travel(page, "pavel");
   await action(page, handOff);
-  await travel(page, "ruslan");
-  await action(page, /^Донести пешком/);
-  await expect(page.locator("#car-location")).toHaveText("Руслан");
-  await travel(page, "warehouse");
-  await action(page, /^Загрузить коробки/);
-  await travel(page, "oksana");
-  await expect(page.locator("#stop-details")).toHaveText(
-    "Оксана принимает с 17:00.",
-  );
-  await action(page, /^Дождаться 17:00/);
-  await expect(page.locator("#city-time")).toHaveAttribute(
-    "datetime",
-    "17:00:00",
-  );
-  await action(page, handOff);
-  await expect(page.locator("#stop-details")).toHaveText(
-    /нужен отдельный визит/,
-  );
-  await expect(page.locator("#cargo-count")).toHaveText("1 из 2");
-  await expect(page.locator("#order-progress")).toHaveText("2/5");
-  await expect(page.locator("#box-progress")).toHaveText("3/6");
-  await page.getByRole("button", { name: "Заказы" }).click();
-  await expect(
-    page.getByRole("button", { name: /Оксана.*1 из 2/ }),
-  ).toBeVisible();
   await travel(page, "lera");
   await action(page, handOff);
   await travel(page, "store");
@@ -120,16 +97,33 @@ test("две передачи Оксане за разные визиты зак
   await expect(
     page.getByRole("button", { name: /^Получить две коробки/ }),
   ).toBeDisabled();
+  await travel(page, "tamara");
+  await action(page, handOff);
   await travel(page, "oksana");
   await action(page, handOff);
-  await travel(page, "pavel");
+  await expect(page.locator("#stop-details")).toHaveText(
+    /нужен отдельный визит/,
+  );
+  await expect(page.locator("#cargo-count")).toHaveText("0 из 2");
+  await expect(page.locator("#order-progress")).toHaveText("3/5");
+  await expect(page.locator("#box-progress")).toHaveText("4/6");
+  await page.getByRole("button", { name: "Заказы" }).click();
+  await expect(
+    page.getByRole("button", { name: /Оксана.*1 из 2/ }),
+  ).toBeVisible();
+  await travel(page, "warehouse");
+  await action(page, /^Загрузить коробки/);
+  await travel(page, "ruslan");
+  await action(page, /^Донести пешком/);
+  await expect(page.locator("#car-location")).toHaveText("Руслан");
+  await travel(page, "oksana");
   const destination = page.getByLabel("Куда едем");
   await destination.selectOption("store");
   await expect(page.locator("#scene-status")).toHaveText(
     /После закрытия смены/,
   );
   await expect(page.getByRole("button", { name: "Поехать" })).toBeDisabled();
-  await destination.selectOption("pavel");
+  await destination.selectOption("oksana");
   await action(page, handOff);
   await expect(
     page.getByRole("heading", { name: "Все заказы доставлены" }),
@@ -137,7 +131,7 @@ test("две передачи Оксане за разные визиты зак
   await expect(page.locator("#result-summary")).toHaveText(
     "Адреса 5/5 · Коробки 6/6",
   );
-  await expect(page.locator("#city-time")).toHaveText("18:11");
+  await expect(page.locator("#city-time")).toHaveText("18:15");
 });
 
 test("объезд у Руслана даёт бонус после выдачи в магазине, обе коробки можно сразу передать Оксане", async ({
@@ -162,7 +156,14 @@ test("объезд у Руслана даёт бонус после выдачи
   await travel(page, "store");
   await action(page, /^Получить две коробки/);
   await travel(page, "oksana");
+  await expect(page.locator("#stop-details")).toHaveText(
+    "Оксана принимает с 17:00.",
+  );
   await action(page, /^Дождаться 17:00/);
+  await expect(page.locator("#city-time")).toHaveAttribute(
+    "datetime",
+    "17:00:00",
+  );
   await action(page, /^Передать две коробки/);
   await expect(page.locator("#box-progress")).toHaveText("4/6");
   await travel(page, "warehouse");
@@ -177,5 +178,5 @@ test("объезд у Руслана даёт бонус после выдачи
   await expect(page.locator("#result-summary")).toContainText(
     "+1 · Попутный забор",
   );
-  await expect(page.locator("#city-time")).toHaveText("18:05");
+  await expect(page.locator("#city-time")).toHaveText("18:10");
 });

@@ -64,8 +64,8 @@ export const stops: readonly CityStop[] = [
   {
     id: "oksana",
     label: "Оксана",
-    position: { x: 902, y: 1041 },
-    parking: { edgeId: "emx5yraylcr40a", t: 0.54 },
+    position: { x: 297, y: 285 },
+    parking: { edgeId: "emx5y8u7e2ihkn", t: 0.88 },
   },
   {
     id: "tamara",
