@@ -9,13 +9,10 @@ test.use({ reducedMotion: "reduce" });
 async function travel(page: Page, destination: StopId) {
   await chooseStop(page, destination);
   const status = page.locator("#scene-status");
-  const eta = (await status.textContent())?.match(
-    /^Прибытие в (\d\d:\d\d:\d\d)$/,
-  )?.[1];
-  if (!eta)
-    throw new Error(
-      `Missing available route to ${destination}: ${await status.textContent()}`,
-    );
+  const eta =
+    (await page.locator("#depart-eta").getAttribute("datetime")) ?? "";
+  expect(eta).toMatch(/^\d{2}:\d{2}:\d{2}$/);
+  await expect(status).toHaveText(`Прибытие в ${eta.slice(0, 5)}`);
   await page.getByRole("button", { name: "Поехать" }).click();
   await expect(page.locator("#city-time")).toHaveAttribute("datetime", eta);
   await expect(status).toHaveText(/^Прибыли ·/);
@@ -61,7 +58,7 @@ test("заказы, складская догрузка и частичный и
   await expect(page.getByRole("heading", { name: "Оксана" })).toBeFocused();
   await expect(page.locator("#stop-preview")).toHaveText("Принимает с 17:00");
   await expect(page.getByRole("button", { name: "Поехать" })).toHaveText(
-    "Поехать · к 16:00",
+    "Поехать к 16:00",
   );
   const change = page.getByRole("button", {
     name: /Оксана Выбрать другой адрес/i,
@@ -115,17 +112,21 @@ test("две передачи Оксане за разные визиты зак
   page,
 }) => {
   await page.goto("/");
-  await travel(page, "pavel");
-  await action(page, handOff);
-  await travel(page, "tamara");
-  await action(page, handOff);
-  await travel(page, "warehouse");
-  await action(page, /^Загрузить коробки/);
   await travel(page, "ruslan");
   await action(page, /^Объехать дом/);
   await expect(page.locator("#car-location")).toHaveText(
     "Руслан · у второго подъезда",
   );
+  await travel(page, "pavel");
+  await action(page, handOff);
+  await travel(page, "warehouse");
+  await action(page, /^Загрузить коробки/);
+  await expect(page.getByText("На складе больше нет коробок.")).toHaveCSS(
+    "font-size",
+    "15px",
+  );
+  await travel(page, "tamara");
+  await action(page, handOff);
   await travel(page, "oksana");
   await action(page, handOff);
   await expect(page.locator("#stop-details")).toHaveText(
@@ -165,7 +166,7 @@ test("две передачи Оксане за разные визиты зак
   );
   await expect(page.locator("#city-time")).toHaveAttribute(
     "datetime",
-    "18:22:46",
+    "18:27:06",
   );
 });
 
@@ -177,7 +178,7 @@ test("объезд у Руслана даёт бонус после выдачи
   await action(page, handOff);
   await travel(page, "ruslan");
   await expect(page.locator("#stop-details")).toContainText(
-    "Пешком 20 мин 59 с · Объезд 19 мин 7 с",
+    "Пешком 23 мин · Объезд 21 мин",
   );
   await expect(page.locator("#stop-commands")).toContainText(
     "Машина будет у второго подъезда · Шанс на +1",
@@ -187,7 +188,7 @@ test("объезд у Руслана даёт бонус после выдачи
     "Руслан · у второго подъезда",
   );
   await chooseStop(page, "store");
-  await expect(page.locator("#trip-minutes")).toHaveText("10 мин 7 с");
+  await expect(page.locator("#trip-minutes")).toHaveText("12 мин");
   await travel(page, "store");
   await action(page, /^Получить две коробки/);
   await travel(page, "oksana");

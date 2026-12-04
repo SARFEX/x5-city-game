@@ -49,8 +49,8 @@ export const firstDestination: CityStop = {
 };
 
 export const ruslanAlternateParking: Parking = {
-  edgeId: "emx5y2qwut0a2q",
-  t: 0.97,
+  edgeId: "emx5y2qwu6052j",
+  t: 0.25,
 };
 
 export const stops: readonly CityStop[] = [
@@ -82,8 +82,8 @@ export const stops: readonly CityStop[] = [
   {
     id: "ruslan",
     label: "Руслан",
-    position: { x: 256, y: 628 },
-    parking: { edgeId: "emx5y2qwut0a2q", t: 0.04 },
+    position: { x: 153, y: 488 },
+    parking: { edgeId: "emx5y4ttr9pr5s", t: 0.85 },
   },
   firstDestination,
 ];

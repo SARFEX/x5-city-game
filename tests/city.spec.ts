@@ -1,11 +1,14 @@
 import { expect, type Locator, test } from "@playwright/test";
 import { chooseStop } from "./city-controls";
 
-const durationText = /^\d+ мин(?: \d+ с)?$/;
+const durationText = /^(?:меньше )?\d+ мин$/;
 
 async function previewArrival(status: Locator): Promise<string> {
-  await expect(status).toHaveText(/^Прибытие в \d{2}:\d{2}:\d{2}$/);
-  return (await status.textContent())?.slice(-8) ?? "";
+  const eta = status.page().locator("#depart-eta");
+  await expect(eta).toHaveAttribute("datetime", /^\d{2}:\d{2}:\d{2}$/);
+  const arrival = (await eta.getAttribute("datetime")) ?? "";
+  await expect(status).toHaveText(`Прибытие в ${arrival.slice(0, 5)}`);
+  return arrival;
 }
 
 function readDriveProgress(progress: Locator): Promise<number> {
@@ -38,7 +41,7 @@ test("превью и полная поездка используют одно 
   await expect(page.locator("#trip-minutes")).toHaveText(durationText);
   const eta = await previewArrival(status);
   await expect(page.getByRole("button", { name: "Поехать" })).toHaveText(
-    `Поехать · к ${eta.slice(0, 5)}`,
+    `Поехать к ${eta.slice(0, 5)}`,
   );
   const zoomIn = page.getByRole("button", { name: "Приблизить" });
   await expect(zoomIn).toBeHidden();
@@ -48,9 +51,10 @@ test("превью и полная поездка используют одно 
   await expect(zoomIn).toBeHidden();
   await page.getByRole("button", { name: "К машине" }).tap();
   await expect(time).toHaveText("15:40");
-  await expect(status).toHaveText(`Прибытие в ${eta}`);
+  expect(await previewArrival(status)).toBe(eta);
 
   await page.getByRole("button", { name: "Поехать" }).tap();
+  await expect(status).toHaveText(`Прибытие в ${eta.slice(0, 5)}`);
   await expect(chooser).toBeHidden();
   await expect(progress).toBeVisible();
   const initialProgress = await readDriveProgress(progress);
@@ -178,7 +182,7 @@ test("повторные остановки и осмотр другого ма�
     await chooseStop(page, "lera");
     expect(await previewArrival(status)).not.toBe(originalEta);
     await chooseStop(page, "pavel");
-    await expect(status).toHaveText(`Прибытие в ${originalEta}`);
+    expect(await previewArrival(status)).toBe(originalEta);
   }
   await page.emulateMedia({ reducedMotion: "reduce" });
   await depart.tap();
@@ -223,5 +227,5 @@ test("щипок и смена ориентации сохраняют прев�
   ).toBeVisible();
   await expect(page.locator("#city-time")).toHaveText("15:40");
   await expect(page.locator("#trip-minutes")).toHaveText(durationText);
-  await expect(page.getByRole("status")).toHaveText(`Прибытие в ${eta}`);
+  expect(await previewArrival(page.getByRole("status"))).toBe(eta);
 });

@@ -11,7 +11,7 @@ interface Order {
 }
 
 export const shiftStart = 15 * 60 + 40;
-export const shiftEnd = 18 * 60 + 25;
+export const shiftEnd = 18 * 60 + 30;
 export const cargoCapacity = 2;
 export const storeLoadMinutes = 4;
 
@@ -35,7 +35,7 @@ export const orders: readonly Order[] = [
     boxes: 1,
   },
   { id: "lera", label: "Лера", landmark: "Дом возле сквера", boxes: 1 },
-  { id: "ruslan", label: "Руслан", landmark: "Девятиэтажка у арки", boxes: 1 },
+  { id: "ruslan", label: "Руслан", landmark: "Двор красных домов", boxes: 1 },
   {
     id: "pavel",
     label: "Павел Ильич",

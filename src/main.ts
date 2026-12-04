@@ -29,6 +29,7 @@ import {
   createShiftHud,
   element,
   formatDuration,
+  formatExactTime,
   formatTime,
   stopPreview,
 } from "./game/shift-hud";
@@ -64,7 +65,7 @@ const previewDetails = element("#stop-preview");
 const duration = element("#trip-duration");
 const tripMinutes = element("#trip-minutes");
 const depart = element<HTMLButtonElement>("#depart");
-const departEta = element("#depart-eta");
+const departEta = element<HTMLTimeElement>("#depart-eta");
 const closeRoute = element<HTMLButtonElement>("#close-route");
 const stopDrive = element<HTMLButtonElement>("#stop-drive");
 const driveProgressPanel = element(".drive-progress");
@@ -179,10 +180,12 @@ function selectStop(stop: CityStop, focus = false) {
   const planned = planTrip(stop);
   preview = planned?.route.segments.length ? planned : null;
   const canDepart = Boolean(preview && canTravel(shift, preview.route.minutes));
-  const eta = preview ? formatTime(preview.arrival) : "";
+  const exactEta = preview ? formatExactTime(preview.arrival) : "";
+  const eta = exactEta.slice(0, 5);
   scene.showRoute(preview?.route ?? null);
   depart.disabled = !canDepart;
-  departEta.textContent = eta ? ` · к ${eta.slice(0, 5)}` : "";
+  departEta.dateTime = exactEta;
+  departEta.textContent = eta ? ` к ${eta}` : "";
   duration.hidden = !preview;
   if (preview) tripMinutes.textContent = formatDuration(preview.route.minutes);
   previewDetails.textContent = preview
@@ -215,7 +218,7 @@ function closePreview() {
 }
 
 function updateClock(value: number) {
-  const time = formatTime(value);
+  const time = formatExactTime(value);
   if (clock.dateTime === time) return;
   clock.dateTime = time;
   const visible = time.slice(0, 5);

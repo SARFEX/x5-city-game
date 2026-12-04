@@ -2,7 +2,6 @@ import type { CityStop } from "../city/city-data";
 import {
   type ActionId,
   cargoCapacity,
-  durationInSeconds,
   type getStopActions,
   orders,
   progress,
@@ -16,7 +15,7 @@ export function element<T extends HTMLElement>(selector: string): T {
   return found;
 }
 
-export function formatTime(minutes: number): string {
+export function formatExactTime(minutes: number): string {
   const total = Math.floor(minutes * 60 + 1e-8);
   const parts = [
     Math.floor(total / 3600) % 24,
@@ -26,19 +25,14 @@ export function formatTime(minutes: number): string {
   return parts.map((part) => String(part).padStart(2, "0")).join(":");
 }
 
+export const formatTime = (minutes: number) =>
+  formatExactTime(minutes).slice(0, 5);
+
 export function formatDuration(minutes: number): string {
-  const seconds = durationInSeconds(minutes);
-  if (minutes === 0) return "0 мин";
-  if (seconds === 0) return "меньше 1 с";
-  if (seconds < 60) return `${seconds} с`;
-  const wholeMinutes = Math.floor(seconds / 60);
-  const remainder = seconds % 60;
-  return remainder
-    ? `${wholeMinutes} мин ${remainder} с`
-    : `${wholeMinutes} мин`;
+  if (minutes > 0 && minutes < 1) return "меньше 1 мин";
+  return `${Math.round(minutes)} мин`;
 }
 
-const shortTime = (minutes: number) => formatTime(minutes).slice(0, 5);
 const totalBoxes = orders.reduce((total, order) => total + order.boxes, 0);
 
 export function stopPreview(
@@ -63,7 +57,7 @@ export function stopPreview(
   if (compact) {
     const window =
       order.opensAt !== undefined && eta < order.opensAt
-        ? `Принимает с ${shortTime(order.opensAt)}`
+        ? `Принимает с ${formatTime(order.opensAt)}`
         : "";
     return [window, shift.cargo === 0 ? "Кузов пуст" : ""]
       .filter(Boolean)
@@ -71,7 +65,7 @@ export function stopPreview(
   }
   const cargo = `Осталось доставить ${remaining} · В кузове ${shift.cargo}`;
   if (order.opensAt === undefined) return cargo;
-  const opens = shortTime(order.opensAt);
+  const opens = formatTime(order.opensAt);
   return `${cargo} · ${eta < order.opensAt ? `До ${opens} придётся подождать` : `Принимает с ${opens}`}`;
 }
 
@@ -101,8 +95,8 @@ export function createShiftHud(handlers: {
   const resultSummary = element("#result-summary");
   const resultOrders = element("#result-orders");
 
-  closeTime.textContent = shortTime(shiftEnd);
-  closeTime.dateTime = shortTime(shiftEnd);
+  closeTime.textContent = formatTime(shiftEnd);
+  closeTime.dateTime = formatTime(shiftEnd);
 
   function closeOrders() {
     if (chooser.open) chooser.close();
@@ -178,7 +172,7 @@ export function createShiftHud(handlers: {
       const status =
         count === order.boxes ? "Доставлено" : `${count} из ${order.boxes}`;
       const opens =
-        order.opensAt === undefined ? "" : ` · с ${shortTime(order.opensAt)}`;
+        order.opensAt === undefined ? "" : ` · с ${formatTime(order.opensAt)}`;
       description.textContent = `${order.landmark} · ${status}${opens}`;
       card.setAttribute(
         "aria-current",
