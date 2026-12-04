@@ -59,7 +59,7 @@ export const stops: readonly CityStop[] = [
     id: "store",
     label: "Пятёрочка",
     position: { x: 741, y: 902 },
-    parking: { edgeId: "emx5ycko3kvypz", t: 0.79 },
+    parking: { edgeId: "emx5ycko3kvypz", t: 0.87 },
   },
   {
     id: "oksana",
@@ -71,7 +71,7 @@ export const stops: readonly CityStop[] = [
     id: "tamara",
     label: "Тамара",
     position: { x: 653, y: 622 },
-    parking: { edgeId: "emx5ymztba818c", t: 0.43 },
+    parking: { edgeId: "emx5ymztba818c", t: 0.56 },
   },
   {
     id: "lera",

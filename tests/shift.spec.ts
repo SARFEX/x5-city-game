@@ -166,7 +166,7 @@ test("две передачи Оксане за разные визиты зак
   );
   await expect(page.locator("#city-time")).toHaveAttribute(
     "datetime",
-    "18:27:06",
+    "18:29:12",
   );
 });
 
@@ -178,7 +178,7 @@ test("объезд у Руслана даёт бонус после выдачи
   await action(page, handOff);
   await travel(page, "ruslan");
   await expect(page.locator("#stop-details")).toContainText(
-    "Пешком 23 мин · Объезд 21 мин",
+    "Пешком 23 мин · Объезд 22 мин",
   );
   await expect(page.locator("#stop-commands")).toContainText(
     "Машина будет у второго подъезда · Шанс на +1",
@@ -188,7 +188,7 @@ test("объезд у Руслана даёт бонус после выдачи
     "Руслан · у второго подъезда",
   );
   await chooseStop(page, "store");
-  await expect(page.locator("#trip-minutes")).toHaveText("12 мин");
+  await expect(page.locator("#trip-minutes")).toHaveText("13 мин");
   await travel(page, "store");
   await action(page, /^Получить две коробки/);
   await travel(page, "oksana");
