@@ -1,6 +1,14 @@
 import type { StopId } from "../game/shift";
-import carUrl from "./assets/car-360.webp";
+import blueCarUrl from "./assets/car-blue-360.webp";
 import calibration from "./assets/car-calibration.json";
+import darkgrayCarUrl from "./assets/car-darkgray-360.webp";
+import eliteBlackCarUrl from "./assets/car-elite-black-360.webp";
+import grayCarUrl from "./assets/car-gray-360.webp";
+import lightgrayCarUrl from "./assets/car-lightgray-360.webp";
+import carUrl from "./assets/car-player-x5-360.webp";
+import redCarUrl from "./assets/car-red-360.webp";
+import whiteCarUrl from "./assets/car-white-360.webp";
+import taxiUrl from "./assets/car-yellow-taxi-360.webp";
 import mapUrl from "./assets/map.webp";
 import overlayUrl from "./assets/map-overlay.webp";
 import roadNetwork from "./assets/road-network.json";
@@ -25,6 +33,16 @@ export interface CityStop {
 }
 
 export const cityAssets = { mapUrl, overlayUrl, carUrl };
+export const trafficCarUrls = [
+  blueCarUrl,
+  darkgrayCarUrl,
+  eliteBlackCarUrl,
+  grayCarUrl,
+  lightgrayCarUrl,
+  redCarUrl,
+  whiteCarUrl,
+  taxiUrl,
+];
 export const world = { width: 928, height: 1646, overlayOffsetY: 0 };
 export const roadData: unknown = roadNetwork;
 export const carFrames: readonly CarFrame[] = calibration.frames;

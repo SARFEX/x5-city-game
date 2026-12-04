@@ -4,6 +4,7 @@ import {
   carFrames,
   cityAssets,
   stops,
+  trafficCarUrls,
   world,
 } from "../city/city-data";
 import type { DrivingRoute } from "../city/intersections";
@@ -14,9 +15,15 @@ import {
   createMotion,
   nearestCarFrame,
 } from "./city-motion";
+import {
+  createCityTraffic,
+  trafficCarScale,
+  vehicleScale,
+} from "./city-traffic";
 
 interface CitySceneOptions {
   roads: readonly RoadSegment[];
+  trafficRoutes: readonly DrivingRoute[];
   start: Point;
   onReady: () => void;
   onSelect: (stop: CityStop) => void;
@@ -40,7 +47,7 @@ interface Drive {
   callbacks: DriveCallbacks;
   minutes: number;
   elapsed: number;
-  braking: { startedAt: number; elapsed: number } | null;
+  brakingElapsed: number | null;
 }
 
 interface CanvasPointer {
@@ -52,8 +59,15 @@ interface CanvasPointer {
 const mapKey = "city-map";
 const overlayKey = "city-overlay";
 const carKey = "city-car";
+const trafficAtlases = trafficCarUrls.map((url, index) => ({
+  key: `traffic-car-${index}`,
+  url,
+}));
 const routeFadeDuration = 220;
 const stopHitRadius = 28;
+const trafficStep = 1 / 60;
+const trafficWarmupSeconds = 5;
+const playerLookahead = 0.26;
 
 function stroke(
   graphics: Phaser.GameObjects.Graphics,
@@ -105,9 +119,12 @@ export class CityScene extends Phaser.Scene {
   private roadLines!: Phaser.GameObjects.Graphics;
   private routeLine!: Phaser.GameObjects.Graphics;
   private stopMarkers: Phaser.GameObjects.Graphics[] = [];
+  private traffic: ReturnType<typeof createCityTraffic> | null = null;
+  private trafficKeys: string[] = [];
+  private readonly trafficImages = new Map<number, Phaser.GameObjects.Image>();
   private readonly pointers = new Map<number, CanvasPointer>();
-  private selectedFrame = -1;
   private position: Point;
+  private heading = 0;
   private trip: Drive | null = null;
   private followsCar = true;
   private readonly reduceMotion = window.matchMedia(
@@ -127,6 +144,7 @@ export class CityScene extends Phaser.Scene {
     this.load.image(mapKey, cityAssets.mapUrl);
     this.load.image(overlayKey, cityAssets.overlayUrl);
     this.load.image(carKey, cityAssets.carUrl);
+    for (const { key, url } of trafficAtlases) this.load.image(key, url);
   }
 
   create() {
@@ -143,13 +161,28 @@ export class CityScene extends Phaser.Scene {
       .setDisplaySize(world.width, world.height);
     this.routeLine = this.add.graphics().setDepth(1).setAlpha(0);
 
-    const atlas = this.textures.get(carKey);
-    for (const [index, frame] of carFrames.entries()) {
-      atlas.add(index, 0, frame.x, frame.y, frame.width, frame.height);
+    this.trafficKeys = trafficAtlases
+      .map(({ key }) => key)
+      .filter((key) => this.textures.exists(key));
+    for (const key of [carKey, ...this.trafficKeys]) {
+      const atlas = this.textures.get(key);
+      for (const [index, frame] of carFrames.entries()) {
+        atlas.add(
+          String(index),
+          0,
+          frame.x,
+          frame.y,
+          frame.width,
+          frame.height,
+        );
+      }
     }
-    this.car = this.add
-      .image(this.position.x, this.position.y, carKey, 0)
-      .setDepth(2);
+    this.car = this.add.image(
+      this.position.x,
+      this.position.y,
+      carKey,
+      "__BASE",
+    );
     this.moveCar(this.position, 0);
 
     this.add
@@ -175,6 +208,14 @@ export class CityScene extends Phaser.Scene {
     });
 
     this.locator = this.add.graphics().setDepth(7);
+    if (this.trafficKeys.length) {
+      this.traffic = createCityTraffic(
+        this.options.trafficRoutes,
+        world.height,
+        this.trafficKeys.length,
+      );
+      this.restartTraffic();
+    }
     const camera = this.cameras.main;
     camera.setBounds(0, 0, world.width, world.height);
     this.cameraTarget.zoom = this.minimumZoom() * 1.65;
@@ -185,7 +226,17 @@ export class CityScene extends Phaser.Scene {
 
   update(_time: number, delta: number) {
     if (!this.car) return;
-    if (this.trip) this.updateDrive(this.trip, delta / 1000);
+    const seconds = delta / 1000;
+    if (this.traffic && !this.reduceMotion.matches) {
+      const elapsed = Math.min(seconds, 0.1);
+      const steps = Math.max(1, Math.ceil(elapsed / trafficStep));
+      for (let i = 0; i < steps; i++)
+        this.updateVehicles(elapsed / steps, this.traffic);
+      this.renderTraffic();
+    } else {
+      if (this.trafficImages.size) this.clearTraffic();
+      this.updateVehicles(seconds, null);
+    }
     this.updateCamera(delta);
     this.drawLocator();
   }
@@ -216,7 +267,7 @@ export class CityScene extends Phaser.Scene {
       callbacks,
       minutes: route.minutes,
       elapsed: 0,
-      braking: null,
+      brakingElapsed: null,
     };
     const line = this.routeLine;
     if (line.alpha > 0) {
@@ -234,14 +285,17 @@ export class CityScene extends Phaser.Scene {
 
   stopDrive(): boolean {
     const trip = this.trip;
-    if (!trip || trip.braking) return false;
-    trip.braking = { startedAt: trip.elapsed, elapsed: 0 };
+    if (!trip || trip.brakingElapsed !== null) return false;
+    trip.brakingElapsed = 0;
     return true;
   }
 
   finishDrive() {
     const trip = this.trip;
-    if (trip && !trip.braking) this.arrive(trip);
+    if (trip && trip.brakingElapsed === null) {
+      this.clearTraffic();
+      this.arrive(trip);
+    }
   }
 
   zoomBy(factor: number) {
@@ -258,17 +312,46 @@ export class CityScene extends Phaser.Scene {
     this.focusCar();
   }
 
+  restartTraffic() {
+    this.clearTraffic();
+    if (!this.traffic || this.reduceMotion.matches) return;
+    const pose = { position: this.position, angle: this.heading };
+    for (let time = 0; time < trafficWarmupSeconds; time += trafficStep) {
+      this.traffic.step(trafficStep, pose, pose);
+    }
+    this.renderTraffic();
+  }
+
   setRoadsVisible(visible: boolean) {
     this.roadLines.setVisible(visible);
   }
 
-  private updateDrive(trip: Drive, delta: number) {
-    const { braking, motion, callbacks } = trip;
-    if (braking) {
-      braking.elapsed += delta;
-      trip.elapsed = braking.startedAt + brakingTravelTime(braking.elapsed);
-    } else {
-      trip.elapsed += delta;
+  private updateVehicles(delta: number, traffic: CityScene["traffic"]) {
+    const from = { position: this.position, angle: this.heading };
+    const trip = this.trip;
+    if (!trip) {
+      traffic?.step(delta, from, from);
+      return;
+    }
+    const { motion, callbacks } = trip;
+    let advance = delta;
+    if (trip.brakingElapsed !== null) {
+      const before = brakingTravelTime(trip.brakingElapsed);
+      trip.brakingElapsed += delta;
+      advance = brakingTravelTime(trip.brakingElapsed) - before;
+    }
+    const nextElapsed = Math.min(trip.elapsed + advance, motion.duration);
+    const nextPose =
+      nextElapsed === trip.elapsed ? from : motion.poseAt(nextElapsed);
+    const ahead =
+      traffic && trip.brakingElapsed === null
+        ? motion.poseAt(
+            Math.min(motion.duration, nextElapsed + playerLookahead),
+          )
+        : undefined;
+    if (!traffic || traffic.step(delta, from, nextPose, ahead)) {
+      trip.elapsed = nextElapsed;
+      this.moveCar(nextPose.position, nextPose.angle);
     }
 
     if (trip.elapsed >= motion.duration) {
@@ -276,16 +359,15 @@ export class CityScene extends Phaser.Scene {
       return;
     }
 
-    const { position, angle } = motion.poseAt(trip.elapsed);
-    this.moveCar(position, angle);
     const spentMinutes = motion.minutesAt(trip.elapsed);
-    const stopped = braking && braking.elapsed >= brakingDuration;
+    const stopped =
+      trip.brakingElapsed !== null && trip.brakingElapsed >= brakingDuration;
     if (stopped) this.trip = null;
     callbacks.onTime(spentMinutes);
     if (stopped) {
       callbacks.onStop({
         spentMinutes,
-        position,
+        position: this.position,
         remaining: motion.remainingAt(trip.elapsed),
       });
     }
@@ -301,18 +383,58 @@ export class CityScene extends Phaser.Scene {
 
   private moveCar(position: Point, angle: number) {
     this.position = position;
+    this.heading = angle;
+    this.setCarPose(this.car, position, angle, 1);
+  }
+
+  private setCarPose(
+    image: Phaser.GameObjects.Image,
+    position: Point,
+    angle: number,
+    scale: number,
+  ) {
     const best = nearestCarFrame(carFrames, angle);
     const frame = carFrames[best];
-    if (best !== this.selectedFrame) {
-      this.car
-        .setFrame(best)
+    const frameName = String(best);
+    if (frameName !== image.frame.name) {
+      image
+        .setFrame(frameName)
         .setOrigin(frame.pivotX / frame.width, frame.pivotY / frame.height);
-      this.selectedFrame = best;
     }
     const depth = Phaser.Math.Clamp(position.y / world.height, 0, 1);
-    this.car
+    image
       .setPosition(position.x, position.y)
-      .setScale(frame.scale * (0.09 + depth * 0.075));
+      .setScale(frame.scale * vehicleScale(position, world.height) * scale)
+      .setDepth(2 + depth * 0.9);
+  }
+
+  private renderTraffic() {
+    const visible = new Set<number>();
+    for (const { id, model, position, angle } of this.traffic?.vehicles ?? []) {
+      visible.add(id);
+      let image = this.trafficImages.get(id);
+      if (!image) {
+        image = this.add.image(
+          position.x,
+          position.y,
+          this.trafficKeys[model],
+          "__BASE",
+        );
+        this.trafficImages.set(id, image);
+      }
+      this.setCarPose(image, position, angle, trafficCarScale);
+    }
+    for (const [id, image] of this.trafficImages) {
+      if (visible.has(id)) continue;
+      image.destroy();
+      this.trafficImages.delete(id);
+    }
+  }
+
+  private clearTraffic() {
+    this.traffic?.reset();
+    for (const image of this.trafficImages.values()) image.destroy();
+    this.trafficImages.clear();
   }
 
   private drawLocator() {

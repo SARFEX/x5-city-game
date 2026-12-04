@@ -1,0 +1,519 @@
+import type { DrivingRoute } from "../city/intersections";
+import type { Point } from "../city/navigation";
+import { createMotion } from "./city-motion";
+
+export interface VehiclePose {
+  position: Point;
+  angle: number;
+}
+
+interface TrafficVehicle extends VehiclePose {
+  id: number;
+  model: number;
+  path: TrafficPath;
+  elapsed: number;
+  pace: number;
+  cruise: number;
+  backingUp: boolean;
+  yieldingTo: TrafficVehicle | null;
+}
+
+interface TrafficPath {
+  index: number;
+  motion: NonNullable<ReturnType<typeof createMotion>>;
+  lanes: Map<string, LaneSample[]>;
+}
+
+interface Envelope {
+  hull: readonly Point[];
+  radius: number;
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
+interface LaneSample {
+  shape: Envelope;
+  heading: Point;
+}
+
+const projectionY = 0.62;
+const laneCellSize = 32;
+const trafficLimit = 6;
+const headway = 0.36;
+export const trafficCarScale = 0.78;
+
+export function vehicleScale(point: Point, worldHeight: number): number {
+  const depth = Math.max(0, Math.min(1, point.y / worldHeight));
+  return 0.09 + depth * 0.075;
+}
+
+function subtract(a: Point, b: Point): Point {
+  return { x: a.x - b.x, y: a.y - b.y };
+}
+
+function dot(a: Point, b: Point): number {
+  return a.x * b.x + a.y * b.y;
+}
+
+function cross(a: Point, b: Point, c: Point): number {
+  return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+}
+
+function convexHull(points: Point[]): Point[] {
+  const sorted = points.sort((a, b) => a.x - b.x || a.y - b.y);
+  const half = (ordered: Point[]) => {
+    const side: Point[] = [];
+    for (const point of ordered) {
+      while (
+        side.length > 1 &&
+        cross(side[side.length - 2], side[side.length - 1], point) <= 0
+      ) {
+        side.pop();
+      }
+      side.push(point);
+    }
+    return side.slice(0, -1);
+  };
+  return [...half(sorted), ...half(sorted.reverse())];
+}
+
+function axis(pose: VehiclePose, worldHeight: number, relativeScale: number) {
+  const radians = (pose.angle * Math.PI) / 180;
+  const forward = { x: Math.cos(radians), y: Math.sin(radians) / projectionY };
+  const length = Math.hypot(forward.x, forward.y);
+  const heading = { x: forward.x / length, y: forward.y / length };
+  const center = { x: pose.position.x, y: pose.position.y / projectionY };
+  const scale = vehicleScale(pose.position, worldHeight) * relativeScale;
+  const halfSpine = 74 * scale;
+  return {
+    center,
+    heading,
+    radius: 43 * scale,
+    halfSpine,
+    a: {
+      x: center.x - heading.x * halfSpine,
+      y: center.y - heading.y * halfSpine,
+    },
+    b: {
+      x: center.x + heading.x * halfSpine,
+      y: center.y + heading.y * halfSpine,
+    },
+  };
+}
+
+function sweptShape(
+  from: VehiclePose,
+  to: VehiclePose,
+  worldHeight: number,
+  relativeScale = 1,
+): Envelope {
+  const start = axis(from, worldHeight, relativeScale);
+  const end = from === to ? start : axis(to, worldHeight, relativeScale);
+  const points = [start.a, start.b, end.a, end.b];
+  const alignment = dot(start.heading, end.heading);
+  if (Math.abs(alignment) < 1 - 1e-8) {
+    // The tangent corner encloses the rotating axis. A capsule is symmetric
+    // front to back, so it only sweeps the shorter turn of its undirected axis.
+    const sign = Math.sign(alignment) || 1;
+    const size =
+      Math.max(start.halfSpine, end.halfSpine) / (1 + Math.abs(alignment));
+    const x = (start.heading.x + end.heading.x * sign) * size;
+    const y = (start.heading.y + end.heading.y * sign) * size;
+    for (const center of [start.center, end.center]) {
+      points.push(
+        { x: center.x + x, y: center.y + y },
+        { x: center.x - x, y: center.y - y },
+      );
+    }
+  }
+  const hull = from === to ? [start.a, start.b] : convexHull(points);
+  const radius = Math.max(start.radius, end.radius);
+  return {
+    hull,
+    radius,
+    left: Math.min(...hull.map(({ x }) => x)) - radius,
+    right: Math.max(...hull.map(({ x }) => x)) + radius,
+    top: Math.min(...hull.map(({ y }) => y)) - radius,
+    bottom: Math.max(...hull.map(({ y }) => y)) + radius,
+  };
+}
+
+function nearSegment(
+  point: Point,
+  start: Point,
+  end: Point,
+  radiusSquared: number,
+) {
+  const direction = subtract(end, start);
+  const offset = subtract(point, start);
+  const lengthSquared = dot(direction, direction);
+  if (lengthSquared === 0) return dot(offset, offset) < radiusSquared;
+  const fraction = Math.max(
+    0,
+    Math.min(1, dot(offset, direction) / lengthSquared),
+  );
+  const x = offset.x - direction.x * fraction;
+  const y = offset.y - direction.y * fraction;
+  return x * x + y * y < radiusSquared;
+}
+
+function contains(hull: readonly Point[], point: Point): boolean {
+  return (
+    hull.length > 2 &&
+    hull.every(
+      (node, i) => cross(node, hull[(i + 1) % hull.length], point) >= 0,
+    )
+  );
+}
+
+function overlap(a: Envelope, b: Envelope): boolean {
+  if (
+    a.right < b.left ||
+    a.left > b.right ||
+    a.bottom < b.top ||
+    a.top > b.bottom
+  )
+    return false;
+  if (contains(a.hull, b.hull[0]) || contains(b.hull, a.hull[0])) return true;
+  const radiusSquared = (a.radius + b.radius) ** 2;
+  for (const [i, start] of a.hull.entries()) {
+    const end = a.hull[(i + 1) % a.hull.length];
+    for (const [j, otherStart] of b.hull.entries()) {
+      const otherEnd = b.hull[(j + 1) % b.hull.length];
+      if (
+        (cross(start, end, otherStart) * cross(start, end, otherEnd) < 0 &&
+          cross(otherStart, otherEnd, start) *
+            cross(otherStart, otherEnd, end) <
+            0) ||
+        nearSegment(start, otherStart, otherEnd, radiusSquared) ||
+        nearSegment(otherStart, start, end, radiusSquared)
+      )
+        return true;
+    }
+  }
+  return false;
+}
+
+export function vehiclesOverlap(
+  a: VehiclePose,
+  b: VehiclePose,
+  worldHeight: number,
+  scaleA = 1,
+  scaleB = 1,
+): boolean {
+  return overlap(
+    sweptShape(a, a, worldHeight, scaleA),
+    sweptShape(b, b, worldHeight, scaleB),
+  );
+}
+
+function laneSamples(motion: TrafficPath["motion"], worldHeight: number) {
+  const lanes = new Map<string, LaneSample[]>();
+  const sampleCount = Math.ceil(motion.duration / 0.11);
+  for (let index = 0; index <= sampleCount; index++) {
+    const pose = motion.poseAt((index / sampleCount) * motion.duration);
+    const shape = sweptShape(pose, pose, worldHeight, trafficCarScale);
+    const { heading } = axis(pose, worldHeight, trafficCarScale);
+    for (
+      let x = Math.floor(shape.left / laneCellSize);
+      x <= Math.floor(shape.right / laneCellSize);
+      x++
+    ) {
+      for (
+        let y = Math.floor(shape.top / laneCellSize);
+        y <= Math.floor(shape.bottom / laneCellSize);
+        y++
+      ) {
+        const key = `${x},${y}`;
+        const cell = lanes.get(key) ?? [];
+        if (!lanes.has(key)) lanes.set(key, cell);
+        cell.push({ shape, heading });
+      }
+    }
+  }
+  return lanes;
+}
+
+function hasOneLaneHeadOn(a: TrafficPath, b: TrafficPath): boolean {
+  if (a === b) return false;
+  for (const [key, aSamples] of a.lanes) {
+    const bSamples = b.lanes.get(key);
+    if (!bSamples) continue;
+    if (
+      aSamples.some((aSample) =>
+        bSamples.some(
+          (bSample) =>
+            dot(aSample.heading, bSample.heading) < -0.85 &&
+            overlap(aSample.shape, bSample.shape),
+        ),
+      )
+    )
+      return true;
+  }
+  return false;
+}
+
+function isInBlockingCycle(start: number, blockedBy: readonly number[]) {
+  let next = blockedBy[start];
+  for (let visited = 0; next >= 0 && visited < blockedBy.length; visited++) {
+    if (next === start) return true;
+    next = blockedBy[next];
+  }
+  return false;
+}
+
+export function createCityTraffic(
+  routes: readonly DrivingRoute[],
+  worldHeight: number,
+  modelCount: number,
+  random = Math.random,
+) {
+  const paths = routes.flatMap((route, index) => {
+    const motion = createMotion(route.segments);
+    return motion
+      ? [{ index, motion, lanes: laneSamples(motion, worldHeight) }]
+      : [];
+  });
+  let vehicles: TrafficVehicle[] = [];
+  let nextId = 0;
+  let nextSpawn = 0.25;
+  let playerWait = 0;
+  let gridlockWait = 0;
+  const incompatible = new Map<string, boolean>();
+
+  function opposingRoute(a: TrafficPath, b: TrafficPath): boolean {
+    const key = `${Math.min(a.index, b.index)},${Math.max(a.index, b.index)}`;
+    const cached = incompatible.get(key);
+    if (cached !== undefined) return cached;
+    const conflicts = hasOneLaneHeadOn(a, b);
+    incompatible.set(key, conflicts);
+    return conflicts;
+  }
+
+  function spawn(player: Envelope, occupied: readonly Envelope[]) {
+    if (
+      vehicles.length >= trafficLimit ||
+      !paths.length ||
+      modelCount < 1 ||
+      playerWait >= 0.65 ||
+      vehicles.some(({ backingUp }) => backingUp)
+    )
+      return;
+    const first = Math.floor(random() * paths.length);
+    for (let offset = 0; offset < paths.length; offset++) {
+      const path = paths[(first + offset) % paths.length];
+      const pose = path.motion.poseAt(0);
+      const start = sweptShape(pose, pose, worldHeight, trafficCarScale);
+      if (
+        overlap(start, player) ||
+        occupied.some((shape) => overlap(start, shape)) ||
+        vehicles.some((vehicle) => opposingRoute(vehicle.path, path))
+      )
+        continue;
+      vehicles.push({
+        ...pose,
+        id: nextId++,
+        model: Math.floor(random() * modelCount),
+        path,
+        elapsed: 0,
+        pace: 0.48,
+        cruise: 0.72 + random() * 0.35,
+        backingUp: false,
+        yieldingTo: null,
+      });
+      return;
+    }
+  }
+
+  return {
+    get vehicles(): readonly (VehiclePose & { id: number; model: number })[] {
+      return vehicles;
+    },
+    reset() {
+      vehicles = [];
+      nextSpawn = 0.25;
+      playerWait = 0;
+      gridlockWait = 0;
+    },
+    /**
+     * Advance one short simulation tick. The player supplies the next pose of
+     * its current drive, with game time advancing only when the move is accepted.
+     */
+    step(
+      delta: number,
+      playerFrom: VehiclePose,
+      playerTo: VehiclePose,
+      playerAhead?: VehiclePose,
+    ): boolean {
+      if (paths.length === 0 || modelCount === 0) return true;
+      const occupied = vehicles.map((vehicle) =>
+        sweptShape(vehicle, vehicle, worldHeight, trafficCarScale),
+      );
+      const wanted = sweptShape(playerFrom, playerTo, worldHeight);
+      let blockerIndex = occupied.findIndex((shape) => overlap(shape, wanted));
+      if (blockerIndex < 0 && playerAhead) {
+        const approach = sweptShape(playerFrom, playerAhead, worldHeight);
+        const direction = subtract(playerAhead.position, playerFrom.position);
+        blockerIndex = occupied.findIndex(
+          (shape, index) =>
+            dot(
+              direction,
+              subtract(vehicles[index].position, playerFrom.position),
+            ) > 0 && overlap(shape, approach),
+        );
+      }
+      const playerClear = blockerIndex < 0;
+      const player = playerClear
+        ? wanted
+        : sweptShape(playerFrom, playerFrom, worldHeight);
+      playerWait = playerClear ? 0 : playerWait + delta;
+
+      const blockedBy = vehicles.map(() => -1);
+      for (const [index, vehicle] of vehicles.entries()) {
+        const { motion } = vehicle.path;
+        const hitsTraffic = (shape: Envelope) =>
+          occupied.some(
+            (other, otherIndex) =>
+              otherIndex !== index && overlap(shape, other),
+          );
+        const at = (ahead: number) =>
+          motion.poseAt(
+            Math.min(motion.duration, Math.max(0, vehicle.elapsed + ahead)),
+          );
+        const isClear = (ahead: number) => {
+          const shape = sweptShape(
+            vehicle,
+            at(ahead),
+            worldHeight,
+            trafficCarScale,
+          );
+          return !overlap(shape, player) && !hitsTraffic(shape);
+        };
+        const target = vehicle.cruise * headway;
+        if (
+          vehicle.backingUp &&
+          !vehicle.yieldingTo?.backingUp &&
+          isClear(target)
+        ) {
+          vehicle.backingUp = false;
+          vehicle.yieldingTo = null;
+        }
+        const room = isClear(target) ? 1 : isClear(target / 2) ? 0.55 : 0.18;
+        const desired = vehicle.backingUp ? -0.34 : vehicle.cruise * room;
+        vehicle.pace += Math.max(
+          -4 * delta,
+          Math.min(2.2 * delta, desired - vehicle.pace),
+        );
+        let advance = vehicle.pace * delta;
+        if (!isClear(advance)) {
+          const attempted = sweptShape(
+            vehicle,
+            at(advance),
+            worldHeight,
+            trafficCarScale,
+          );
+          blockedBy[index] = occupied.findIndex(
+            (shape, other) => other !== index && overlap(shape, attempted),
+          );
+          if (
+            blockerIndex === index &&
+            playerWait >= 0.65 &&
+            overlap(attempted, player)
+          ) {
+            // A car already ahead in the same lane should continue clearing
+            // the junction. Reversing towards the following player would jam it.
+            vehicle.backingUp = true;
+          }
+          if (vehicle.pace > 0) vehicle.pace = 0;
+          advance = 0;
+          if (vehicle.backingUp) {
+            const reverse = -0.15 * delta;
+            if (isClear(reverse)) advance = reverse;
+            else {
+              // A follower on the same lane may have queued too close for
+              // the first car to back out. It backs up in turn.
+              const from = axis(vehicle, worldHeight, trafficCarScale);
+              const shape = sweptShape(
+                vehicle,
+                at(reverse),
+                worldHeight,
+                trafficCarScale,
+              );
+              for (const [otherIndex, other] of vehicles.entries()) {
+                if (
+                  other === vehicle ||
+                  other.backingUp ||
+                  !overlap(shape, occupied[otherIndex])
+                )
+                  continue;
+                const to = axis(other, worldHeight, trafficCarScale);
+                if (
+                  dot(subtract(to.center, from.center), from.heading) < 0 &&
+                  dot(to.heading, from.heading) > 0.6
+                ) {
+                  other.backingUp = true;
+                  other.yieldingTo = vehicle;
+                }
+              }
+            }
+          }
+        }
+        if (advance === 0) continue;
+        blockedBy[index] = -1;
+        const pose = at(advance);
+        occupied[index] = sweptShape(
+          vehicle,
+          pose,
+          worldHeight,
+          trafficCarScale,
+        );
+        vehicle.elapsed = Math.min(
+          motion.duration,
+          Math.max(0, vehicle.elapsed + advance),
+        );
+        vehicle.position = pose.position;
+        vehicle.angle = pose.angle;
+      }
+
+      const cycle = vehicles.filter((_, index) =>
+        isInBlockingCycle(index, blockedBy),
+      );
+      gridlockWait = cycle.length ? gridlockWait + delta : 0;
+      if (gridlockWait >= 0.35) {
+        const candidates = cycle.filter((vehicle) => !vehicle.backingUp);
+        const freeToReverse = candidates.find((vehicle) => {
+          const pose = vehicle.path.motion.poseAt(
+            Math.max(0, vehicle.elapsed - 0.08),
+          );
+          const shape = sweptShape(vehicle, pose, worldHeight, trafficCarScale);
+          return (
+            !overlap(shape, player) &&
+            !occupied.some(
+              (other, index) =>
+                vehicles[index] !== vehicle && overlap(shape, other),
+            )
+          );
+        });
+        const yielding = freeToReverse ?? candidates[0];
+        if (yielding) yielding.backingUp = true;
+        gridlockWait = 0;
+      }
+
+      vehicles = vehicles.filter((vehicle) => {
+        const { elapsed, path, backingUp } = vehicle;
+        if (elapsed < path.motion.duration && !(backingUp && elapsed === 0))
+          return true;
+        vehicle.backingUp = false;
+        return false;
+      });
+      nextSpawn -= delta;
+      if (nextSpawn <= 0) {
+        spawn(player, occupied);
+        nextSpawn = 0.95 + random() * 1.05;
+      }
+      return playerClear;
+    },
+  };
+}

@@ -12,6 +12,7 @@ import { applyArterialLanes } from "./city/driving-lanes";
 import { type DrivingRoute, roundIntersections } from "./city/intersections";
 import { createRoadGraph, type GraphRoute } from "./city/navigation";
 import { startAtRoadPosition } from "./city/route-resume";
+import { createTrafficRoutes } from "./city/traffic-routes";
 import { CityScene, type DriveStop } from "./game/city-scene";
 import { createGameConfig } from "./game/config";
 import {
@@ -279,7 +280,9 @@ function takeStopAction(action: ActionId) {
     const from = graph.pointAt(parking);
     parking = ruslanAlternateParking;
     const point = graph.pointAt(parking);
-    scene.placeCar(point, Math.atan2(point.y - from.y, point.x - from.x));
+    const heading =
+      (Math.atan2(point.y - from.y, point.x - from.x) * 180) / Math.PI;
+    scene.placeCar(point, heading);
     carLocation.textContent = "Руслан · у второго подъезда";
   }
   shift = next;
@@ -303,6 +306,7 @@ const hud = createShiftHud({
     parking = warehouse.parking;
     roadside = null;
     scene.placeCar(graph.pointAt(parking));
+    scene.restartTraffic();
     carLocation.textContent = warehouse.label;
     status.value = "";
     showTripPanel("idle", warehouse.label);
@@ -313,6 +317,7 @@ const hud = createShiftHud({
 
 const scene = new CityScene({
   roads: graph.roads,
+  trafficRoutes: createTrafficRoutes(graph, world.height, wideTurnZones),
   start: graph.pointAt(warehouse.parking),
   onSelect: selectStop,
   onReady: () => {
