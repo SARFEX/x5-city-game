@@ -23,12 +23,40 @@ const trafficPortals: readonly Parking[] = [
 
 const extensionLength = 72;
 const parkingClearance = 36;
+// The upper embankment is above the river bridge. The west zone reaches
+// the avenue at the edge without including the central warehouse junction.
+const upperRoadFraction = 0.19;
+const westRoadBoundary = 250;
+const minimumRegionalDistance = 150;
 // Both sides of the pavilion in the southern residential quarter lead through.
 const southDirectRoad = "emx5yvfqkdj6ke";
 const southPavilionRoads = ["emx5ytwmdh6gkr", "emx5zjyiv30xxz"];
 
+export type TrafficRegion = "north" | "west";
+
 export interface TrafficRoute extends DrivingRoute {
   roadIds: readonly string[];
+  regions: readonly TrafficRegion[];
+}
+
+function regionsAlong(route: GraphRoute, worldHeight: number): TrafficRegion[] {
+  let north = 0;
+  let west = 0;
+  for (const { kind, points } of route.segments) {
+    if (kind !== "arterial") continue;
+    for (let i = 1; i < points.length; i++) {
+      const { x, y } = points[i];
+      const previous = points[i - 1];
+      const distance = Math.hypot(x - previous.x, y - previous.y);
+      if ((y + previous.y) / 2 <= worldHeight * upperRoadFraction)
+        north += distance;
+      if ((x + previous.x) / 2 <= westRoadBoundary) west += distance;
+    }
+  }
+  const regions: TrafficRegion[] = [];
+  if (north >= minimumRegionalDistance) regions.push("north");
+  if (west >= minimumRegionalDistance) regions.push("west");
+  return regions;
 }
 
 function closeToRoad(points: readonly Point[], parking: Point): boolean {
@@ -145,7 +173,12 @@ export function createTrafficRoutes(
       turnZones,
     );
     // NPCs should continue through a junction instead of reversing in a car-length.
-    if (!hasTightTurnaround(driving)) routes.push({ ...driving, roadIds });
+    if (!hasTightTurnaround(driving))
+      routes.push({
+        ...driving,
+        roadIds,
+        regions: regionsAlong(route, worldHeight),
+      });
   }
 
   for (const preferCoverage of [false, true]) {

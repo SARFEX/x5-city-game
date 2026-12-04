@@ -110,6 +110,32 @@ test("в свободном потоке одновременно едут дв�
   expect(traffic.vehicles).toHaveLength(12);
 });
 
+test("новые машины чередуют север, запад и общий поток, а занятый въезд пропускают", () => {
+  const normal = lane({ x: -40, y: 800 }, { x: 800, y: 800 });
+  const north = lane({ x: -40, y: 200 }, { x: 800, y: 200 });
+  const west = lane({ x: -40, y: 530 }, { x: 800, y: 530 });
+  const routes = [
+    normal,
+    { ...north, regions: ["north"] as const },
+    { ...west, regions: ["west"] as const },
+  ];
+  const traffic = createCityTraffic(routes, worldHeight, 8, () => 0);
+  const parked = { position: { x: -140, y: 200 }, angle: 0 };
+  for (let frame = 0; frame < 100; frame++) traffic.step(tick, parked, parked);
+  expect(traffic.vehicles.map(({ position }) => position.y)).toEqual([
+    200, 530, 800,
+  ]);
+
+  traffic.reset();
+  const atNorthEntrance = { position: { x: -40, y: 200 }, angle: 0 };
+  for (let frame = 0; frame < 50; frame++) {
+    traffic.step(tick, atNorthEntrance, atNorthEntrance);
+  }
+  expect(traffic.vehicles.map(({ position }) => position.y)).toEqual([
+    800, 530,
+  ]);
+});
+
 test("машины выстраиваются за остановившимся игроком и продолжают ехать после освобождения полосы", () => {
   const route = lane({ x: -50, y: 440 }, { x: 310, y: 440 });
   const traffic = createCityTraffic(

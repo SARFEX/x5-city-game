@@ -47,6 +47,11 @@ function travelSpeed({ kind, maneuver }: DrivingSegment): number {
   return kind === "arterial" ? 110 : 55;
 }
 
+function perspectiveSpeed(y: number, worldHeight: number): number {
+  const depth = Math.max(0, Math.min(1, y / (worldHeight * 0.55)));
+  return 0.72 + 0.28 * depth * depth * (3 - 2 * depth);
+}
+
 function segmentMinutes(segment: DrivingSegment): number {
   return segment.minutesAtPoints?.at(-1) ?? 0;
 }
@@ -67,7 +72,10 @@ function pointAt(step: MotionStep, fraction: number): Point {
   };
 }
 
-export function createMotion(segments: readonly DrivingSegment[]) {
+export function createMotion(
+  segments: readonly DrivingSegment[],
+  worldHeight?: number,
+) {
   const steps: MotionStep[] = [];
   let total = 0;
   let totalMinutes = 0;
@@ -97,7 +105,10 @@ export function createMotion(segments: readonly DrivingSegment[]) {
       const slowdown =
         entrySlowdown * Math.max(0, 1 - (i - 1) / 4) +
         exitSlowdown * Math.max(0, 1 - (points.length - 1 - i) / 4);
-      const duration = (length / speed) * (1 + slowdown);
+      const perspective = worldHeight
+        ? perspectiveSpeed((from.y + to.y) / 2, worldHeight)
+        : 1;
+      const duration = (length / (speed * perspective)) * (1 + slowdown);
       const start = total;
       total += duration;
       steps.push({

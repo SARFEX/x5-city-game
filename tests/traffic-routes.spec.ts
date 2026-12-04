@@ -27,9 +27,9 @@ const graph = createRoadGraph(roadNetwork);
 const turnZones = roadNetwork.nodes
   .filter(({ id }) => id === "n57")
   .map((center) => ({ center, maxSetback: 50 }));
+const routes = createTrafficRoutes(graph, height, turnZones, parking);
 
 test("сквозной трафик использует разные выезды и заканчивает движение за краем карты", () => {
-  const routes = createTrafficRoutes(graph, height, turnZones, parking);
   const entrances = new Set<string>();
   const exits = new Set<string>();
   for (const { segments, roadIds } of routes) {
@@ -57,7 +57,6 @@ test("сквозной трафик использует разные выезд
 });
 
 test("все магистрали и сквозные дворовые проезды доступны для трафика, парковки свободны", () => {
-  const routes = createTrafficRoutes(graph, height, turnZones, parking);
   const used = new Set(routes.flatMap(({ roadIds }) => roadIds));
   const arterials = graph.roads.filter(({ kind }) => kind === "arterial");
   const usedLocal = graph.roads.filter(
@@ -88,4 +87,23 @@ test("все магистрали и сквозные дворовые прое�
       ).toBe(false);
     }
   }
+});
+
+test("приоритетные маршруты проходят по верхней набережной и западным магистралям", () => {
+  const north = routes.filter(({ regions }) => regions.includes("north"));
+  const west = routes.filter(({ regions }) => regions.includes("west"));
+
+  expect(north.length).toBeGreaterThanOrEqual(4);
+  expect(
+    north.every(
+      ({ roadIds }) => roadIds.includes("e14") && roadIds.includes("e21"),
+    ),
+  ).toBe(true);
+  expect(west.some(({ roadIds }) => roadIds.includes("emx569s05o36yf"))).toBe(
+    true,
+  );
+  expect(west.some(({ roadIds }) => roadIds.includes("emx56l2xkwrzcz"))).toBe(
+    true,
+  );
+  expect(routes.some(({ regions }) => regions.length === 0)).toBe(true);
 });

@@ -1,5 +1,6 @@
 import type { DrivingRoute } from "../city/intersections";
 import type { Point } from "../city/navigation";
+import type { TrafficRegion, TrafficRoute } from "../city/traffic-routes";
 import { createMotion } from "./city-motion";
 
 export interface VehiclePose {
@@ -44,6 +45,7 @@ const projectionY = 0.62;
 const laneCellSize = 32;
 const trafficLimit = 12;
 const headway = 0.36;
+const regionalRotation = ["north", "west", null] as const;
 export const trafficCarScale = 0.78;
 
 export function vehicleScale(point: Point, worldHeight: number): number {
@@ -264,18 +266,29 @@ function isInBlockingCycle(start: number, blockedBy: readonly number[]) {
 }
 
 export function createCityTraffic(
-  routes: readonly DrivingRoute[],
+  routes: readonly (DrivingRoute & Partial<Pick<TrafficRoute, "regions">>)[],
   worldHeight: number,
   modelCount: number,
   random = Math.random,
 ) {
   const paths: TrafficPath[] = routes.flatMap((route, index) => {
-    const motion = createMotion(route.segments);
+    const motion = createMotion(route.segments, worldHeight);
     return motion ? [{ index, motion, lanes: null }] : [];
   });
+  const regionalPaths = new Map<TrafficRegion, TrafficPath[]>([
+    [
+      "north",
+      paths.filter(({ index }) => routes[index].regions?.includes("north")),
+    ],
+    [
+      "west",
+      paths.filter(({ index }) => routes[index].regions?.includes("west")),
+    ],
+  ]);
   let vehicles: TrafficVehicle[] = [];
   let nextId = 0;
   let nextSpawn = 0.25;
+  let spawnSlot = 0;
   let playerWait = 0;
   let gridlockWait = 0;
   const incompatible = new Map<string, boolean>();
@@ -301,9 +314,24 @@ export function createCityTraffic(
       vehicles.some(({ backingUp }) => backingUp)
     )
       return;
-    const first = Math.floor(random() * paths.length);
-    for (let offset = 0; offset < paths.length; offset++) {
-      const path = paths[(first + offset) % paths.length];
+    const region = regionalRotation[spawnSlot];
+    const preferred = region ? regionalPaths.get(region) : undefined;
+    if (
+      (preferred?.length && spawnFrom(preferred, player, occupied)) ||
+      spawnFrom(paths, player, occupied)
+    ) {
+      spawnSlot = (spawnSlot + 1) % regionalRotation.length;
+    }
+  }
+
+  function spawnFrom(
+    candidates: readonly TrafficPath[],
+    player: Envelope,
+    occupied: readonly Envelope[],
+  ): boolean {
+    const first = Math.floor(random() * candidates.length);
+    for (let offset = 0; offset < candidates.length; offset++) {
+      const path = candidates[(first + offset) % candidates.length];
       const pose = path.motion.poseAt(0);
       const start = sweptShape(pose, pose, worldHeight, trafficCarScale);
       if (
@@ -325,8 +353,9 @@ export function createCityTraffic(
         yieldingToPlayer: false,
         yieldingTo: null,
       });
-      return;
+      return true;
     }
+    return false;
   }
 
   return {
@@ -336,6 +365,7 @@ export function createCityTraffic(
     reset() {
       vehicles = [];
       nextSpawn = 0.25;
+      spawnSlot = 0;
       playerWait = 0;
       gridlockWait = 0;
     },

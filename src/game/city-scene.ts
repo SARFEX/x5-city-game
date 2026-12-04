@@ -9,6 +9,7 @@ import {
 } from "../city/city-data";
 import type { DrivingRoute } from "../city/intersections";
 import type { Point, RoadSegment, Route } from "../city/navigation";
+import type { TrafficRoute } from "../city/traffic-routes";
 import {
   brakingDuration,
   brakingTravelTime,
@@ -23,7 +24,7 @@ import {
 
 interface CitySceneOptions {
   roads: readonly RoadSegment[];
-  trafficRoutes: readonly DrivingRoute[];
+  trafficRoutes: readonly TrafficRoute[];
   start: Point;
   onReady: () => void;
   onSelect: (stop: CityStop) => void;
@@ -256,7 +257,7 @@ export class CityScene extends Phaser.Scene {
 
   drive(route: DrivingRoute, callbacks: DriveCallbacks) {
     if (this.trip) return;
-    const motion = createMotion(route.segments);
+    const motion = createMotion(route.segments, world.height);
     if (!motion) {
       callbacks.onTime(route.minutes);
       callbacks.onArrival();

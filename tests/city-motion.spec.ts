@@ -115,6 +115,47 @@ test("повторная остановка на повороте сохраня
   expect(spent + resumed.minutesAt(1) + finalLeg.minutes).toBeCloseTo(9);
 });
 
+test("дальние машины визуально едут медленнее с тем же игровым временем", () => {
+  const worldHeight = 1646;
+  const motionAtDepth = (y: number) => {
+    const motion = createMotion(
+      [
+        {
+          kind: "arterial",
+          points: [
+            { x: 0, y },
+            { x: 110, y },
+          ],
+          minutesAtPoints: [0, 3],
+        },
+      ],
+      worldHeight,
+    );
+    if (!motion) throw new Error("У маршрута нет траектории");
+    return motion;
+  };
+  const far = motionAtDepth(300);
+  const middle = motionAtDepth(600);
+  const near = motionAtDepth(1000);
+  expect(far.duration).toBeGreaterThan(middle.duration);
+  expect(middle.duration).toBeGreaterThan(near.duration);
+  expect(near.duration).toBe(1);
+  const speedRatio = far.poseAt(0.5).position.x / near.poseAt(0.5).position.x;
+  expect(speedRatio).toBeGreaterThan(0.75);
+  expect(speedRatio).toBeLessThan(0.8);
+  expect(far.minutesAt(far.duration)).toBe(3);
+
+  const stop = 0.5 + brakingTravelTime(brakingDuration);
+  const remaining = far.remainingAt(stop);
+  const resumed = createMotion(remaining.segments, worldHeight);
+  if (!resumed) throw new Error("У остатка маршрута нет траектории");
+  expect(resumed.poseAt(0).position).toEqual(far.poseAt(stop).position);
+  expect(resumed.poseAt(resumed.duration).position).toEqual({ x: 110, y: 300 });
+  expect(far.minutesAt(stop) + resumed.minutesAt(resumed.duration)).toBeCloseTo(
+    3,
+  );
+});
+
 test("за 200 мс останавливает машину, продвигая её всё медленнее", () => {
   expect(brakingDuration).toBe(0.2);
   expect(brakingTravelTime(0)).toBe(0);
