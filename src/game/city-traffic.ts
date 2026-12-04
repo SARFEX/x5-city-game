@@ -15,13 +15,15 @@ interface TrafficVehicle extends VehiclePose {
   pace: number;
   cruise: number;
   backingUp: boolean;
+  retreatTo: number;
+  yieldingToPlayer: boolean;
   yieldingTo: TrafficVehicle | null;
 }
 
 interface TrafficPath {
   index: number;
   motion: NonNullable<ReturnType<typeof createMotion>>;
-  lanes: Map<string, LaneSample[]>;
+  lanes: Map<string, LaneSample[]> | null;
 }
 
 interface Envelope {
@@ -40,7 +42,7 @@ interface LaneSample {
 
 const projectionY = 0.62;
 const laneCellSize = 32;
-const trafficLimit = 6;
+const trafficLimit = 12;
 const headway = 0.36;
 export const trafficCarScale = 0.78;
 
@@ -111,25 +113,20 @@ function sweptShape(
 ): Envelope {
   const start = axis(from, worldHeight, relativeScale);
   const end = from === to ? start : axis(to, worldHeight, relativeScale);
-  const points = [start.a, start.b, end.a, end.b];
-  const alignment = dot(start.heading, end.heading);
-  if (Math.abs(alignment) < 1 - 1e-8) {
-    // The tangent corner encloses the rotating axis. A capsule is symmetric
-    // front to back, so it only sweeps the shorter turn of its undirected axis.
-    const sign = Math.sign(alignment) || 1;
-    const size =
-      Math.max(start.halfSpine, end.halfSpine) / (1 + Math.abs(alignment));
-    const x = (start.heading.x + end.heading.x * sign) * size;
-    const y = (start.heading.y + end.heading.y * sign) * size;
-    for (const center of [start.center, end.center]) {
-      points.push(
-        { x: center.x + x, y: center.y + y },
-        { x: center.x - x, y: center.y - y },
-      );
-    }
-  }
-  const hull = from === to ? [start.a, start.b] : convexHull(points);
-  const radius = Math.max(start.radius, end.radius);
+  const hull =
+    from === to
+      ? [start.a, start.b]
+      : convexHull([start.a, start.b, end.a, end.b]);
+  // Bound how far each rotating endpoint can deviate from its chord. The
+  // interpolation error is at most one eighth of its peak second derivative.
+  const angle = Math.acos(
+    Math.min(1, Math.abs(dot(start.heading, end.heading))),
+  );
+  const rotationMargin =
+    (Math.max(start.halfSpine, end.halfSpine) * angle ** 2 +
+      2 * Math.abs(start.halfSpine - end.halfSpine) * angle) /
+    8;
+  const radius = Math.max(start.radius, end.radius) + rotationMargin;
   return {
     hull,
     radius,
@@ -236,10 +233,12 @@ function laneSamples(motion: TrafficPath["motion"], worldHeight: number) {
   return lanes;
 }
 
-function hasOneLaneHeadOn(a: TrafficPath, b: TrafficPath): boolean {
-  if (a === b) return false;
-  for (const [key, aSamples] of a.lanes) {
-    const bSamples = b.lanes.get(key);
+function hasOneLaneHeadOn(
+  a: Map<string, LaneSample[]>,
+  b: Map<string, LaneSample[]>,
+): boolean {
+  for (const [key, aSamples] of a) {
+    const bSamples = b.get(key);
     if (!bSamples) continue;
     if (
       aSamples.some((aSample) =>
@@ -270,11 +269,9 @@ export function createCityTraffic(
   modelCount: number,
   random = Math.random,
 ) {
-  const paths = routes.flatMap((route, index) => {
+  const paths: TrafficPath[] = routes.flatMap((route, index) => {
     const motion = createMotion(route.segments);
-    return motion
-      ? [{ index, motion, lanes: laneSamples(motion, worldHeight) }]
-      : [];
+    return motion ? [{ index, motion, lanes: null }] : [];
   });
   let vehicles: TrafficVehicle[] = [];
   let nextId = 0;
@@ -284,10 +281,13 @@ export function createCityTraffic(
   const incompatible = new Map<string, boolean>();
 
   function opposingRoute(a: TrafficPath, b: TrafficPath): boolean {
+    if (a === b) return false;
     const key = `${Math.min(a.index, b.index)},${Math.max(a.index, b.index)}`;
     const cached = incompatible.get(key);
     if (cached !== undefined) return cached;
-    const conflicts = hasOneLaneHeadOn(a, b);
+    a.lanes ??= laneSamples(a.motion, worldHeight);
+    b.lanes ??= laneSamples(b.motion, worldHeight);
+    const conflicts = hasOneLaneHeadOn(a.lanes, b.lanes);
     incompatible.set(key, conflicts);
     return conflicts;
   }
@@ -321,6 +321,8 @@ export function createCityTraffic(
         pace: 0.48,
         cruise: 0.72 + random() * 0.35,
         backingUp: false,
+        retreatTo: 0,
+        yieldingToPlayer: false,
         yieldingTo: null,
       });
       return;
@@ -352,9 +354,11 @@ export function createCityTraffic(
         sweptShape(vehicle, vehicle, worldHeight, trafficCarScale),
       );
       const wanted = sweptShape(playerFrom, playerTo, worldHeight);
+      const approach = playerAhead
+        ? sweptShape(playerFrom, playerAhead, worldHeight)
+        : wanted;
       let blockerIndex = occupied.findIndex((shape) => overlap(shape, wanted));
       if (blockerIndex < 0 && playerAhead) {
-        const approach = sweptShape(playerFrom, playerAhead, worldHeight);
         const direction = subtract(playerAhead.position, playerFrom.position);
         blockerIndex = occupied.findIndex(
           (shape, index) =>
@@ -392,15 +396,24 @@ export function createCityTraffic(
           return !overlap(shape, player) && !hitsTraffic(shape);
         };
         const target = vehicle.cruise * headway;
+        const headwayClear = isClear(target);
+        const stepAhead = vehicle.cruise * delta;
+        const retreatStep = -0.15 * delta;
         if (
           vehicle.backingUp &&
           !vehicle.yieldingTo?.backingUp &&
-          isClear(target)
+          (((!vehicle.yieldingToPlayer ||
+            !overlap(occupied[index], approach)) &&
+            vehicle.elapsed <= vehicle.retreatTo &&
+            headwayClear) ||
+            (!isClear(retreatStep) && isClear(stepAhead)))
         ) {
           vehicle.backingUp = false;
+          vehicle.yieldingToPlayer = false;
           vehicle.yieldingTo = null;
+          vehicle.pace = Math.max(0, vehicle.pace);
         }
-        const room = isClear(target) ? 1 : isClear(target / 2) ? 0.55 : 0.18;
+        const room = headwayClear ? 1 : isClear(target / 2) ? 0.55 : 0.18;
         const desired = vehicle.backingUp ? -0.34 : vehicle.cruise * room;
         vehicle.pace += Math.max(
           -4 * delta,
@@ -425,19 +438,20 @@ export function createCityTraffic(
             // A car already ahead in the same lane should continue clearing
             // the junction. Reversing towards the following player would jam it.
             vehicle.backingUp = true;
+            vehicle.retreatTo = vehicle.elapsed;
+            vehicle.yieldingToPlayer = true;
           }
           if (vehicle.pace > 0) vehicle.pace = 0;
           advance = 0;
           if (vehicle.backingUp) {
-            const reverse = -0.15 * delta;
-            if (isClear(reverse)) advance = reverse;
+            if (isClear(retreatStep)) advance = retreatStep;
             else {
               // A follower on the same lane may have queued too close for
               // the first car to back out. It backs up in turn.
               const from = axis(vehicle, worldHeight, trafficCarScale);
               const shape = sweptShape(
                 vehicle,
-                at(reverse),
+                at(retreatStep),
                 worldHeight,
                 trafficCarScale,
               );
@@ -454,6 +468,7 @@ export function createCityTraffic(
                   dot(to.heading, from.heading) > 0.6
                 ) {
                   other.backingUp = true;
+                  other.retreatTo = other.elapsed;
                   other.yieldingTo = vehicle;
                 }
               }
@@ -497,7 +512,12 @@ export function createCityTraffic(
           );
         });
         const yielding = freeToReverse ?? candidates[0];
-        if (yielding) yielding.backingUp = true;
+        if (yielding) {
+          // A momentarily clear forward path can still leave the junction
+          // blocked. Back far enough for the other car to finish its turn.
+          yielding.backingUp = true;
+          yielding.retreatTo = Math.max(0, yielding.elapsed - 0.32);
+        }
         gridlockWait = 0;
       }
 
@@ -511,7 +531,7 @@ export function createCityTraffic(
       nextSpawn -= delta;
       if (nextSpawn <= 0) {
         spawn(player, occupied);
-        nextSpawn = 0.95 + random() * 1.05;
+        nextSpawn = 0.52 + random() * 0.56;
       }
       return playerClear;
     },

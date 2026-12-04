@@ -317,7 +317,10 @@ const hud = createShiftHud({
 
 const scene = new CityScene({
   roads: graph.roads,
-  trafficRoutes: createTrafficRoutes(graph, world.height, wideTurnZones),
+  trafficRoutes: createTrafficRoutes(graph, world.height, wideTurnZones, [
+    ...stops.map(({ parking }) => parking),
+    ruslanAlternateParking,
+  ]),
   start: graph.pointAt(warehouse.parking),
   onSelect: selectStop,
   onReady: () => {

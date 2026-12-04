@@ -66,7 +66,7 @@ const trafficAtlases = trafficCarUrls.map((url, index) => ({
 const routeFadeDuration = 220;
 const stopHitRadius = 28;
 const trafficStep = 1 / 60;
-const trafficWarmupSeconds = 5;
+const trafficWarmupSeconds = 8;
 const playerLookahead = 0.26;
 
 function stroke(

@@ -2,19 +2,37 @@ import { expect, test } from "@playwright/test";
 import roadNetwork from "../src/city/assets/road-network.json" with {
   type: "json",
 };
-import { createRoadGraph, type Point } from "../src/city/navigation";
+import {
+  createRoadGraph,
+  type Parking,
+  type Point,
+} from "../src/city/navigation";
 import { createTrafficRoutes } from "../src/city/traffic-routes";
 
 const width = 928;
 const height = 1646;
 const outsideMap = ({ x, y }: Point) => Math.max(-x, x - width, -y, y - height);
+const parking: readonly Parking[] = [
+  { edgeId: "emx5ydes5pziq7", t: 0.28 },
+  { edgeId: "emx5y8u7e2ihkn", t: 0.88 },
+  { edgeId: "emx5ycko3kvypz", t: 0.87 },
+  { edgeId: "emx5yfrd5pafw0", t: 0.28 },
+  { edgeId: "emx5ymztba818c", t: 0.56 },
+  { edgeId: "emx5zn3y19w68n", t: 0.48 },
+  { edgeId: "emx5y4ttr9pr5s", t: 0.85 },
+  { edgeId: "emx5y2qwu6052j", t: 0.25 },
+];
+
+const graph = createRoadGraph(roadNetwork);
+const turnZones = roadNetwork.nodes
+  .filter(({ id }) => id === "n57")
+  .map((center) => ({ center, maxSetback: 50 }));
 
 test("сквозной трафик использует разные выезды и заканчивает движение за краем карты", () => {
-  const graph = createRoadGraph(roadNetwork);
-  const routes = createTrafficRoutes(graph, height);
+  const routes = createTrafficRoutes(graph, height, turnZones, parking);
   const entrances = new Set<string>();
   const exits = new Set<string>();
-  for (const { segments } of routes) {
+  for (const { segments, roadIds } of routes) {
     const start = segments[0].points[0];
     const finish = segments.at(-1)?.points.at(-1);
     if (!finish) throw new Error("У маршрута трафика нет выезда");
@@ -25,15 +43,49 @@ test("сквозной трафик использует разные выезд
     expect(Math.hypot(start.x - finish.x, start.y - finish.y)).toBeGreaterThan(
       60,
     );
+    expect(new Set(roadIds).size).toBe(roadIds.length);
     for (const [index, segment] of segments.entries()) {
-      expect(segment.kind).toBe("arterial");
       expect(segment.minutesAtPoints).toHaveLength(segment.points.length);
       if (index > 0) {
         expect(segment.points[0]).toEqual(segments[index - 1].points.at(-1));
       }
     }
   }
-  expect(routes.length).toBeGreaterThanOrEqual(40);
+  expect(routes.length).toBeGreaterThanOrEqual(90);
   expect(entrances.size).toBeGreaterThanOrEqual(8);
   expect(exits.size).toBeGreaterThanOrEqual(8);
+});
+
+test("все магистрали и сквозные дворовые проезды доступны для трафика, парковки свободны", () => {
+  const routes = createTrafficRoutes(graph, height, turnZones, parking);
+  const used = new Set(routes.flatMap(({ roadIds }) => roadIds));
+  const arterials = graph.roads.filter(({ kind }) => kind === "arterial");
+  const usedLocal = graph.roads.filter(
+    ({ kind, from }) => kind === "local" && used.has(from.edgeId),
+  );
+  expect(arterials.filter(({ from }) => !used.has(from.edgeId))).toEqual([]);
+  expect(usedLocal.length).toBeGreaterThanOrEqual(15);
+  for (const { edgeId } of parking) expect(used.has(edgeId)).toBe(false);
+
+  const aroundPavilion = routes.filter(
+    ({ roadIds }) =>
+      roadIds.includes("emx5ytwmdh6gkr") && roadIds.includes("emx5zjyiv30xxz"),
+  );
+  expect(aroundPavilion).toHaveLength(2);
+  expect(aroundPavilion[0].roadIds).toEqual(
+    [...aroundPavilion[1].roadIds].reverse(),
+  );
+
+  const parkingPoints = parking.map((point) => graph.pointAt(point));
+  for (const { segments } of routes) {
+    for (const { points } of segments) {
+      expect(
+        points.some(({ x, y }) =>
+          parkingPoints.some(
+            (parking) => Math.hypot(x - parking.x, y - parking.y) < 26,
+          ),
+        ),
+      ).toBe(false);
+    }
+  }
 });

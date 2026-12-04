@@ -34,11 +34,13 @@ export interface GraphRoute extends Route {
   segments: readonly GraphRoadSegment[];
 }
 
+type RoadWeight = (segment: GraphRoadSegment, minutes: number) => number;
+
 export interface RoadGraph {
-  roads: readonly RoadSegment[];
+  roads: readonly GraphRoadSegment[];
   pointAt(parking: Parking): Point;
   parkingAt(route: GraphRoute, spent: number): Parking;
-  findRoute(from: Parking, to: Parking): GraphRoute | null;
+  findRoute(from: Parking, to: Parking, weight?: RoadWeight): GraphRoute | null;
 }
 
 type Curve = readonly [Point, Point, Point, Point];
@@ -63,6 +65,7 @@ interface Connection {
   segment: GraphRoadSegment;
   reversed: boolean;
   minutes: number;
+  weight: number;
 }
 
 const pixelsPerMinute: Record<RoadKind, number> = { arterial: 80, local: 40 };
@@ -174,6 +177,7 @@ function shortestRoute(
   connections: ReadonlyMap<Junction, readonly Connection[]>,
   start: Junction,
   destination: Junction,
+  useRoadWeights: boolean,
 ): Pick<GraphRoute, "minutes" | "segments"> | null {
   const pending = new Map<Junction, number>([[start, 0]]);
   const settled = new Set<Junction>();
@@ -210,13 +214,20 @@ function shortestRoute(
             : step.segment,
         );
       }
-      return { minutes, segments: segments.reverse() };
+      segments.reverse();
+      const duration = useRoadWeights
+        ? segments.reduce(
+            (sum, segment) => sum + (segment.minutesAtPoints.at(-1) ?? 0),
+            0,
+          )
+        : minutes;
+      return { minutes: duration, segments };
     }
 
     pending.delete(junction);
     settled.add(junction);
     for (const connection of connections.get(junction) ?? []) {
-      const cost = minutes + connection.minutes;
+      const cost = minutes + connection.weight;
       if (
         settled.has(connection.to) ||
         cost >= (pending.get(connection.to) ?? Number.POSITIVE_INFINITY)
@@ -343,7 +354,7 @@ export function createRoadGraph(data: unknown): RoadGraph {
       }
       return route.to;
     },
-    findRoute(from, to) {
+    findRoute(from, to, weight) {
       const fromEdge = getEdge(from.edgeId);
       const toEdge = getEdge(to.edgeId);
       const start = parkingCut(fromEdge, from);
@@ -379,12 +390,14 @@ export function createRoadGraph(data: unknown): RoadGraph {
             ? edge.segment
             : sliceSegment(edge, a.t, b.t);
           const minutes = segment.minutesAtPoints[segment.points.length - 1];
+          const routeWeight = weight?.(segment, minutes) ?? minutes;
 
           connect({
             from: a.junction,
             to: b.junction,
             segment,
             minutes,
+            weight: routeWeight,
             reversed: false,
           });
           if (edge.bidirectional) {
@@ -393,6 +406,7 @@ export function createRoadGraph(data: unknown): RoadGraph {
               to: a.junction,
               segment,
               minutes,
+              weight: routeWeight,
               reversed: true,
             });
           }
@@ -403,6 +417,7 @@ export function createRoadGraph(data: unknown): RoadGraph {
         connections,
         start.junction,
         destination.junction,
+        Boolean(weight),
       );
       return route && { from, to, ...route };
     },

@@ -7,8 +7,11 @@ import {
   type DrivingRoute,
   roundIntersections,
 } from "../src/city/intersections";
-import type { Point } from "../src/city/navigation";
-import { createRoadGraph } from "../src/city/navigation";
+import {
+  createRoadGraph,
+  type Parking,
+  type Point,
+} from "../src/city/navigation";
 import { createTrafficRoutes } from "../src/city/traffic-routes";
 import { createMotion } from "../src/game/city-motion";
 import {
@@ -90,10 +93,21 @@ test("машины безопасно проезжают перекрёсток 
       finished.add(id);
       seen.delete(id);
     }
-    expect(traffic.vehicles.length).toBeLessThanOrEqual(7);
+    expect(traffic.vehicles.length).toBeLessThanOrEqual(12);
   }
   expect(finished.size).toBeGreaterThan(20);
   expect(models.size).toBeGreaterThan(4);
+});
+
+test("в свободном потоке одновременно едут двенадцать машин", () => {
+  const route = lane({ x: -40, y: 440 }, { x: 1460, y: 440 });
+  const traffic = createCityTraffic([route], worldHeight, 8, () => 0.3);
+  const player = { position: { x: 140, y: 370 }, angle: 90 };
+  for (let frame = 0; frame < 720; frame++) {
+    traffic.step(tick, player, player);
+    requireClearance(player, traffic.vehicles);
+  }
+  expect(traffic.vehicles).toHaveLength(12);
 });
 
 test("машины выстраиваются за остановившимся игроком и продолжают ехать после освобождения полосы", () => {
@@ -189,60 +203,95 @@ test("в однополосном конфликте встречная маши
   expect(player.position.x).toBeLessThanOrEqual(40);
 });
 
-test("реальный рейс от магазина к Лере завершается после остановки на оживлённой дороге", () => {
-  const graph = createRoadGraph(roadNetwork);
-  const turnZones = roadNetwork.nodes
-    .filter(({ id }) => id === "n57")
-    .map((center) => ({ center, maxSetback: 50 }));
-  const traffic = createCityTraffic(
-    createTrafficRoutes(graph, worldHeight, turnZones),
-    worldHeight,
-    8,
-    randomSequence(2263597782),
-  );
-  const route = graph.findRoute(
-    { edgeId: "emx5ycko3kvypz", t: 0.87 },
-    { edgeId: "emx5zn3y19w68n", t: 0.48 },
-  );
-  if (!route) throw new Error("Нет проезда от магазина к Лере");
-  const drivingRoute = roundIntersections(
-    applyArterialLanes(route, worldHeight),
-    worldHeight,
-    turnZones,
-  );
-  const motion = createMotion(drivingRoute.segments);
-  if (!motion) throw new Error("У рейса нет траектории");
+const parking = {
+  warehouse: { edgeId: "emx5ydes5pziq7", t: 0.28 },
+  pavel: { edgeId: "emx5y8u7e2ihkn", t: 0.88 },
+  store: { edgeId: "emx5ycko3kvypz", t: 0.87 },
+  oksana: { edgeId: "emx5yfrd5pafw0", t: 0.28 },
+  tamara: { edgeId: "emx5ymztba818c", t: 0.56 },
+  lera: { edgeId: "emx5zn3y19w68n", t: 0.48 },
+  ruslan: { edgeId: "emx5y4ttr9pr5s", t: 0.85 },
+  detour: { edgeId: "emx5y2qwu6052j", t: 0.25 },
+} satisfies Record<string, Parking>;
 
-  let elapsed = 0;
-  let player = motion.poseAt(0);
-  for (let frame = 0; frame < 480; frame++) traffic.step(tick, player, player);
-  let paused = false;
-  let waitFrames = 0;
-  const budgetFrames = Math.ceil((motion.duration + 7) / tick);
-  for (
-    let frame = 0;
-    frame < budgetFrames && elapsed < motion.duration;
-    frame++
-  ) {
-    if (!paused && elapsed > motion.duration * 0.43) {
-      paused = true;
-      for (let stop = 0; stop < 120; stop++) {
-        traffic.step(tick, player, player);
-        requireClearance(player, traffic.vehicles);
+const realDrives = [
+  {
+    name: "От магазина к Лере",
+    from: parking.store,
+    to: parking.lera,
+    seed: 2263597782,
+  },
+  {
+    name: "От склада к Павлу",
+    from: parking.warehouse,
+    to: parking.pavel,
+    seed: 17,
+  },
+];
+
+for (const { name, from, to, seed } of realDrives) {
+  test(`${name} можно доехать после остановки в плотном потоке`, () => {
+    const graph = createRoadGraph(roadNetwork);
+    const turnZones = roadNetwork.nodes
+      .filter(({ id }) => id === "n57")
+      .map((center) => ({ center, maxSetback: 50 }));
+    const traffic = createCityTraffic(
+      createTrafficRoutes(
+        graph,
+        worldHeight,
+        turnZones,
+        Object.values(parking),
+      ),
+      worldHeight,
+      8,
+      randomSequence(seed),
+    );
+    const route = graph.findRoute(from, to);
+    if (!route) throw new Error("Нет проезда между парковками");
+    const drivingRoute = roundIntersections(
+      applyArterialLanes(route, worldHeight),
+      worldHeight,
+      turnZones,
+    );
+    const motion = createMotion(drivingRoute.segments);
+    if (!motion) throw new Error("У рейса нет траектории");
+
+    let elapsed = 0;
+    let player = motion.poseAt(0);
+    for (let frame = 0; frame < 8 / tick; frame++) {
+      traffic.step(tick, player, player);
+      requireClearance(player, traffic.vehicles);
+    }
+    let paused = false;
+    const maxTrafficDelay = 5;
+    const budgetFrames = Math.ceil((motion.duration + maxTrafficDelay) / tick);
+    for (
+      let frame = 0;
+      frame < budgetFrames && elapsed < motion.duration;
+      frame++
+    ) {
+      if (!paused && elapsed > motion.duration * 0.43) {
+        paused = true;
+        for (let stop = 0; stop < 2 / tick; stop++) {
+          traffic.step(tick, player, player);
+          requireClearance(player, traffic.vehicles);
+        }
       }
+      const time = Math.min(motion.duration, elapsed + tick);
+      const next = motion.poseAt(time);
+      const ahead = motion.poseAt(Math.min(motion.duration, time + 0.26));
+      if (traffic.step(tick, player, next, ahead)) {
+        elapsed = time;
+        player = next;
+      }
+      requireClearance(player, traffic.vehicles);
     }
-    const time = Math.min(motion.duration, elapsed + tick);
-    const next = motion.poseAt(time);
-    const ahead = motion.poseAt(Math.min(motion.duration, time + 0.26));
-    if (traffic.step(tick, player, next, ahead)) {
-      elapsed = time;
-      player = next;
-    } else {
-      waitFrames++;
-    }
-    requireClearance(player, traffic.vehicles);
-  }
-  expect(elapsed).toBe(motion.duration);
-  expect(motion.minutesAt(elapsed)).toBeCloseTo(route.minutes);
-  expect(waitFrames).toBeLessThan(3 / tick);
-});
+    expect(
+      elapsed,
+      `Ожидание в потоке превысило ${maxTrafficDelay} секунд`,
+    ).toBe(motion.duration);
+    expect(paused).toBe(true);
+    expect(player.position).toEqual(graph.pointAt(to));
+    expect(motion.minutesAt(elapsed)).toBeCloseTo(route.minutes);
+  });
+}
