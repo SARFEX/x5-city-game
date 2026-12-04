@@ -1,6 +1,9 @@
 name: Checks
 
-on: [push, pull_request]
+on: [push, pull_request, workflow_dispatch]
+
+concurrency:
+  group: ${{ github.ref == 'refs/heads/main' && 'x5city-s3-deploy' || github.run_id }}
 
 permissions:
   contents: read
@@ -10,12 +13,36 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v6
         with:
           node-version-file: .node-version
           cache: npm
       - run: npm ci
       - run: npm run check
-      - run: npm run build
+      - run: npm run build -- --base=./
       - run: npx --no-install playwright install --with-deps chromium
       - run: npm run test:e2e
+      - name: Publish to Yandex Object Storage
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        shell: bash
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.YC_S3_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.YC_S3_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ru-central1
+          AWS_ENDPOINT_URL: https://storage.yandexcloud.net
+          AWS_REQUEST_CHECKSUM_CALCULATION: WHEN_REQUIRED
+          AWS_RESPONSE_CHECKSUM_VALIDATION: WHEN_REQUIRED
+        run: |
+          latest_main=$(git ls-remote --exit-code origin refs/heads/main | cut -f1)
+          if [[ "$latest_main" != "$GITHUB_SHA" ]]; then
+            echo 'Skipping deployment because main has moved on.'
+            exit 0
+          fi
+
+          bucket=s3://x5city.sarfex.dev
+          aws configure set default.s3.addressing_style path
+          aws s3 sync dist/ "$bucket/" --exclude index.html --no-progress
+          aws s3 cp dist/index.html "$bucket/index.html" \
+            --content-type 'text/html; charset=utf-8' --cache-control no-cache --no-progress

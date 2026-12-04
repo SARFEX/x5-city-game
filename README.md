@@ -36,6 +36,12 @@ npm run test:e2e
 
 `check` проверяет форматирование и линтинг через Biome, затем запускает `tsc --noEmit`. Playwright проверяет маршрутизатор, правила смены и прохождение в мобильном Chromium на сборке из `dist`. Для ручной проверки сборки используйте `npm run preview` после `npm run build`.
 
+## Публикация демо
+
+После push в `main` workflow [Checks](.github/workflows/checks.yml) запускает проверки и публикует `dist/` в бакет Yandex Object Storage `x5city.sarfex.dev`. Тот же workflow можно запустить вручную для `main` через Actions → Checks → Run workflow. Для загрузки используются GitHub Actions Secrets `YC_S3_ACCESS_KEY_ID` и `YC_S3_SECRET_ACCESS_KEY`.
+
+Сначала загружаются ресурсы, затем `index.html`. Ресурсы предыдущих сборок сохраняются для открытых вкладок. После публикации игру можно открыть по [HTTPS-адресу Yandex](https://website.yandexcloud.net/x5city.sarfex.dev/). Для `x5city.sarfex.dev` требуется [сертификат, привязанный к бакету](https://yandex.cloud/ru/docs/storage/operations/hosting/certificate).
+
 ## Обновление инструментов
 
 После обновления Phaser синхронизируйте skills и замените `licenses/phaser.txt` копией `node_modules/phaser/LICENSE.md`.
