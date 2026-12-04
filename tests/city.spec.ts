@@ -52,7 +52,12 @@ test("пропуск проезда применяет только одну п�
   const eta = await previewArrival(status);
   const duration = (await page.locator("#trip-minutes").textContent()) ?? "";
   expect(duration).toMatch(durationText);
-  await page.getByRole("button", { name: "Поехать" }).tap();
+  const depart = page.locator("#depart");
+  await depart.tap();
+  await depart.dispatchEvent("click");
+  const lifecycle = await page.context().newCDPSession(page);
+  await lifecycle.send("Page.setWebLifecycleState", { state: "frozen" });
+  await lifecycle.send("Page.setWebLifecycleState", { state: "active" });
   await page.getByRole("button", { name: "Пропустить поездку" }).tap();
   await expect(time).toHaveAttribute("datetime", eta);
   await expect(page.locator("#car-location")).toHaveText("Павел Ильич");

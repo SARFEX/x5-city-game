@@ -207,6 +207,11 @@ export class CityScene extends Phaser.Scene {
     this.cameras.main.centerOn(this.position.x, this.position.y);
   }
 
+  placeCar(position: Point, angle = 0) {
+    this.moveCar(position, angle);
+    this.focusCar();
+  }
+
   setRoadsVisible(visible: boolean) {
     this.roadLines.setVisible(visible);
   }

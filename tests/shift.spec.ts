@@ -1,0 +1,181 @@
+import { expect, type Page, test } from "@playwright/test";
+import type { StopId } from "../src/game/shift";
+
+const handOff = /^Передать коробку ·/;
+
+test.use({ reducedMotion: "reduce" });
+
+async function travel(page: Page, destination: StopId) {
+  await page.getByLabel("Куда едем").selectOption(destination);
+  const status = page.locator("#scene-status");
+  const eta = (await status.textContent())?.match(
+    /^Прибытие в (\d\d:\d\d:\d\d)$/,
+  )?.[1];
+  if (!eta)
+    throw new Error(
+      `Missing available route to ${destination}: ${await status.textContent()}`,
+    );
+  await page.getByRole("button", { name: "Поехать" }).click();
+  await expect(page.locator("#city-time")).toHaveAttribute("datetime", eta);
+  await expect(status).toHaveText(/^Прибыли ·/);
+}
+
+async function action(page: Page, name: RegExp) {
+  await page.locator("#stop-commands").getByRole("button", { name }).click();
+}
+
+test("заказы, складская догрузка и частичный итог работают без лишнего расхода времени", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const time = page.locator("#city-time");
+  await expect(page.locator("#cargo-count")).toHaveText("2 из 2");
+  await expect(page.locator(".cargo-slot.is-filled")).toHaveCount(2);
+  await page.getByLabel("Куда едем").selectOption("warehouse");
+  await expect(page.locator("#stop-details")).toContainText("На складе 2 из 2");
+  await expect(page.getByRole("button", { name: /^Загрузить/ })).toBeDisabled();
+
+  const toggle = page.getByRole("button", { name: "Заказы" });
+  await toggle.press("Enter");
+  const list = page.getByRole("region", { name: "Список заказов" });
+  await expect(list.getByRole("button")).toHaveCount(5);
+  await list.getByRole("button", { name: /Оксана.*0 из 2.*17:00/ }).click();
+  await expect(page.getByLabel("Куда едем")).toHaveValue("oksana");
+  await expect(page.locator("#stop-preview")).toHaveText(
+    /До 17:00 придётся подождать/,
+  );
+  await page.getByRole("button", { name: "Закрыть маршрут" }).press("Enter");
+  await expect(time).toHaveText("15:40");
+  await expect(page.getByRole("button", { name: "Поехать" })).toBeDisabled();
+
+  await travel(page, "pavel");
+  await action(page, handOff);
+  await expect(page.locator("#cargo-count")).toHaveText("1 из 2");
+  await expect(page.locator("#order-progress")).toHaveText("1/5");
+  await travel(page, "warehouse");
+  await action(page, /^Загрузить коробку · 4 мин/);
+  await expect(page.locator("#stop-details")).toContainText("На складе 1 из 2");
+  await expect(page.locator("#cargo-count")).toHaveText("2 из 2");
+  await expect(page.getByRole("button", { name: /^Загрузить/ })).toBeDisabled();
+
+  const stockTime = await time.getAttribute("datetime");
+  const finish = page.getByRole("button", { name: "Завершить смену" });
+  const dialog = page.getByRole("dialog", { name: "Завершить смену?" });
+  await finish.click();
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  expect(await time.getAttribute("datetime")).toBe(stockTime);
+  await finish.click();
+  await dialog.getByRole("button", { name: "Завершить", exact: true }).click();
+  await expect(page.locator("#result-summary")).toContainText(
+    "Адреса 1/5 · Коробки 1/6",
+  );
+  await expect(page.locator("#result-orders")).toContainText(
+    "Павел Ильич · 1 из 1 · Доставлено",
+  );
+  await expect(page.getByRole("button", { name: "Поехать" })).toBeHidden();
+  await page.getByRole("button", { name: "Повторить смену" }).click();
+  await expect(page.locator("#car-location")).toHaveText("Склад X5");
+  await expect(time).toHaveText("15:40");
+  await expect(page.locator("#box-progress")).toHaveText("0/6");
+});
+
+test("две передачи Оксане за разные визиты закрывают смену", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await travel(page, "tamara");
+  await action(page, handOff);
+  await travel(page, "ruslan");
+  await action(page, /^Донести пешком/);
+  await expect(page.locator("#car-location")).toHaveText("Руслан");
+  await travel(page, "warehouse");
+  await action(page, /^Загрузить коробки/);
+  await travel(page, "oksana");
+  await expect(page.locator("#stop-details")).toHaveText(
+    "Оксана принимает с 17:00.",
+  );
+  await action(page, /^Дождаться 17:00/);
+  await expect(page.locator("#city-time")).toHaveAttribute(
+    "datetime",
+    "17:00:00",
+  );
+  await action(page, handOff);
+  await expect(page.locator("#stop-details")).toHaveText(
+    /нужен отдельный визит/,
+  );
+  await expect(page.locator("#cargo-count")).toHaveText("1 из 2");
+  await expect(page.locator("#order-progress")).toHaveText("2/5");
+  await expect(page.locator("#box-progress")).toHaveText("3/6");
+  await page.getByRole("button", { name: "Заказы" }).click();
+  await expect(
+    page.getByRole("button", { name: /Оксана.*1 из 2/ }),
+  ).toBeVisible();
+  await travel(page, "lera");
+  await action(page, handOff);
+  await travel(page, "store");
+  await action(page, /^Получить две коробки/);
+  await expect(page.locator("#cargo-count")).toHaveText("2 из 2");
+  await expect(
+    page.getByRole("button", { name: /^Получить две коробки/ }),
+  ).toBeDisabled();
+  await travel(page, "oksana");
+  await action(page, handOff);
+  await travel(page, "pavel");
+  const destination = page.getByLabel("Куда едем");
+  await destination.selectOption("store");
+  await expect(page.locator("#scene-status")).toHaveText(
+    /После закрытия смены/,
+  );
+  await expect(page.getByRole("button", { name: "Поехать" })).toBeDisabled();
+  await destination.selectOption("pavel");
+  await action(page, handOff);
+  await expect(
+    page.getByRole("heading", { name: "Все заказы доставлены" }),
+  ).toBeVisible();
+  await expect(page.locator("#result-summary")).toHaveText(
+    "Адреса 5/5 · Коробки 6/6",
+  );
+  await expect(page.locator("#city-time")).toHaveText("18:11");
+});
+
+test("объезд у Руслана даёт бонус после выдачи в магазине, обе коробки можно сразу передать Оксане", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await travel(page, "tamara");
+  await action(page, handOff);
+  await travel(page, "ruslan");
+  await expect(page.locator("#stop-details")).toContainText(
+    "Пешком 20 мин 59 с · Объезд 19 мин 7 с",
+  );
+  await expect(page.locator("#stop-commands")).toContainText(
+    "Машина будет у второго подъезда · Шанс на +1",
+  );
+  await action(page, /^Объехать дом/);
+  await expect(page.locator("#car-location")).toHaveText(
+    "Руслан · у второго подъезда",
+  );
+  await page.getByLabel("Куда едем").selectOption("store");
+  await expect(page.locator("#trip-minutes")).toHaveText("10 мин 7 с");
+  await travel(page, "store");
+  await action(page, /^Получить две коробки/);
+  await travel(page, "oksana");
+  await action(page, /^Дождаться 17:00/);
+  await action(page, /^Передать две коробки/);
+  await expect(page.locator("#box-progress")).toHaveText("4/6");
+  await travel(page, "warehouse");
+  await action(page, /^Загрузить коробки/);
+  await travel(page, "pavel");
+  await action(page, handOff);
+  await travel(page, "lera");
+  await action(page, handOff);
+  await expect(page.locator("#result-summary")).toContainText(
+    "Адреса 5/5 · Коробки 6/6",
+  );
+  await expect(page.locator("#result-summary")).toContainText(
+    "+1 · Попутный забор",
+  );
+  await expect(page.locator("#city-time")).toHaveText("18:05");
+});

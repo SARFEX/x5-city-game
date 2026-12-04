@@ -1,3 +1,4 @@
+import type { StopId } from "../game/shift";
 import carUrl from "./assets/car-360.webp";
 import calibration from "./assets/car-calibration.json";
 import mapUrl from "./assets/map.webp";
@@ -17,7 +18,7 @@ export interface CarFrame {
 }
 
 export interface CityStop {
-  id: string;
+  id: StopId;
   label: string;
   position: Point;
   parking: Parking;
