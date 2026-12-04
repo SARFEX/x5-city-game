@@ -31,6 +31,9 @@ test("превью и полная поездка используют одно 
   await expect(time).toHaveText("15:40");
   await expect(page.locator("#trip-minutes")).toHaveText(durationText);
   const eta = await previewArrival(status);
+  await expect(page.getByRole("button", { name: "Поехать" })).toHaveText(
+    `Поехать · к ${eta.slice(0, 5)}`,
+  );
   const zoomIn = page.getByRole("button", { name: "Приблизить" });
   await expect(zoomIn).toBeHidden();
   await page.locator("#shift-menu summary").press("Enter");

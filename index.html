@@ -69,23 +69,51 @@
           <div class="trip-summary">
             <div class="trip-heading">
               <h2 id="trip-title" tabindex="-1" hidden>Маршрут</h2>
-              <button
-                type="button"
-                id="close-route"
-                class="icon-button"
-                aria-label="Закрыть маршрут"
-                hidden
-              >
-                ×
-              </button>
             </div>
             <div class="trip-details">
-              <div id="trip-duration" hidden>
-                <span>В пути</span><strong id="trip-minutes"></strong>
-              </div>
               <output id="scene-status">Загружаем карту…</output>
             </div>
-            <p id="stop-preview" hidden></p>
+          </div>
+          <p id="stop-preview" hidden></p>
+          <div class="route-row" hidden>
+            <h2 id="route-title" tabindex="-1" aria-labelledby="route-label">
+              <button
+                type="button"
+                id="change-stop"
+                aria-haspopup="dialog"
+                aria-controls="order-dialog"
+                aria-labelledby="route-label change-stop-label"
+                aria-describedby="trip-duration stop-preview"
+              >
+                <span class="route-name">
+                  <span id="route-label">Остановка</span>
+                  <i class="route-chevron" aria-hidden="true"></i>
+                </span>
+                <span id="change-stop-label" class="visually-hidden"
+                  >Выбрать другой адрес</span
+                >
+                <span id="trip-duration" hidden>
+                  <span class="visually-hidden">В пути </span
+                  ><strong id="trip-minutes"></strong>
+                </span>
+              </button>
+            </h2>
+            <button
+              type="button"
+              id="depart"
+              class="primary-button"
+              aria-describedby="stop-preview"
+            >
+              Поехать<span id="depart-eta"></span>
+            </button>
+            <button
+              type="button"
+              id="close-route"
+              class="icon-button"
+              aria-label="Закрыть маршрут"
+            >
+              ×
+            </button>
           </div>
           <span id="car-location" class="visually-hidden"></span>
           <section
@@ -107,9 +135,6 @@
               hidden
             >
               Куда едем?
-            </button>
-            <button type="button" id="depart" class="primary-button" hidden>
-              Поехать
             </button>
             <button
               type="button"

@@ -58,9 +58,18 @@ test("заказы, складская догрузка и частичный и
     })
     .click();
   await expect(page.getByRole("heading", { name: "Оксана" })).toBeFocused();
-  await expect(page.locator("#stop-preview")).toHaveText(
-    /До 17:00 придётся подождать/,
+  await expect(page.locator("#stop-preview")).toHaveText("Принимает с 17:00");
+  await expect(page.getByRole("button", { name: "Поехать" })).toHaveText(
+    "Поехать · к 16:00",
   );
+  const change = page.getByRole("button", {
+    name: /Оксана Выбрать другой адрес/i,
+  });
+  await change.press("Enter");
+  await expect(chooser).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(chooser).toBeHidden();
+  await expect(change).toBeFocused();
   await page.getByRole("button", { name: "Закрыть маршрут" }).press("Enter");
   await expect(time).toHaveText("15:40");
   await expect(page.getByRole("button", { name: "Поехать" })).toBeHidden();
@@ -142,6 +151,7 @@ test("две передачи Оксане за разные визиты зак
     /После закрытия смены/,
   );
   await expect(page.getByRole("button", { name: "Поехать" })).toBeDisabled();
+  await expect(page.locator("#stop-preview")).toBeVisible();
   await chooseStop(page, "oksana");
   await action(page, handOff);
   await expect(

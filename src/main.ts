@@ -52,6 +52,10 @@ const menuToggle = element<HTMLElement>("#shift-menu summary");
 const finishDialog = element<HTMLDialogElement>("#finish-dialog");
 const tripPanel = element(".trip-panel");
 const tripTitle = element("#trip-title");
+const routeRow = element(".route-row");
+const routeTitle = element("#route-title");
+const routeLabel = element("#route-label");
+const changeStop = element<HTMLButtonElement>("#change-stop");
 const ordersButton = element<HTMLButtonElement>("#orders-toggle");
 const status = element<HTMLOutputElement>("#scene-status");
 const clock = element<HTMLTimeElement>("#city-time");
@@ -60,6 +64,7 @@ const previewDetails = element("#stop-preview");
 const duration = element("#trip-duration");
 const tripMinutes = element("#trip-minutes");
 const depart = element<HTMLButtonElement>("#depart");
+const departEta = element("#depart-eta");
 const closeRoute = element<HTMLButtonElement>("#close-route");
 const stopDrive = element<HTMLButtonElement>("#stop-drive");
 const skip = element<HTMLButtonElement>("#skip-drive");
@@ -130,9 +135,9 @@ function showTripPanel(
 ) {
   tripPanel.dataset.mode = mode;
   tripTitle.textContent = label;
-  tripTitle.hidden = !label || mode === "stop";
-  closeRoute.hidden = mode !== "preview";
-  depart.hidden = mode !== "preview";
+  tripTitle.hidden = !label || mode === "stop" || mode === "preview";
+  routeRow.hidden = mode !== "preview";
+  ordersButton.hidden = mode === "preview" || mode === "driving";
   stopDrive.hidden = mode !== "driving";
   skip.hidden = mode !== "driving";
   if (mode !== "preview") {
@@ -168,23 +173,28 @@ function selectStop(stop: CityStop, focus = false) {
   }
 
   showTripPanel("preview", stop.label);
+  routeLabel.textContent = stop.label;
   const planned = planTrip(stop);
   preview = planned?.route.segments.length ? planned : null;
   const canDepart = Boolean(preview && canTravel(shift, preview.route.minutes));
+  const eta = preview ? formatTime(preview.arrival) : "";
   scene.showRoute(preview?.route ?? null);
   depart.disabled = !canDepart;
+  departEta.textContent = eta ? ` · к ${eta.slice(0, 5)}` : "";
   duration.hidden = !preview;
   if (preview) tripMinutes.textContent = formatDuration(preview.route.minutes);
-  previewDetails.textContent = planned
-    ? stopPreview(shift, stop, planned.arrival)
-    : "";
-  previewDetails.hidden = !previewDetails.textContent;
-  status.value = preview
+  previewDetails.textContent = preview
     ? canDepart
-      ? `Прибытие в ${formatTime(preview.arrival)}`
-      : `Прибытие в ${formatTime(preview.arrival)} · После закрытия смены`
+      ? stopPreview(shift, stop, preview.arrival, true)
+      : "Прибытие после закрытия смены"
     : "До этой остановки нет проезда.";
-  if (focus) tripTitle.focus({ preventScroll: true });
+  previewDetails.hidden = !previewDetails.textContent;
+  status.value = eta
+    ? canDepart
+      ? `Прибытие в ${eta}`
+      : `Прибытие в ${eta} · После закрытия смены`
+    : "До этой остановки нет проезда.";
+  if (focus) routeTitle.focus({ preventScroll: true });
 }
 
 function closePreview() {
@@ -332,9 +342,11 @@ document.addEventListener("pointerdown", (event) => {
     menu.open = false;
   }
 });
-ordersButton.addEventListener("click", () => {
-  menu.open = false;
-});
+for (const trigger of [ordersButton, changeStop]) {
+  trigger.addEventListener("click", () => {
+    menu.open = false;
+  });
+}
 menu.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && menu.open) {
     menu.open = false;

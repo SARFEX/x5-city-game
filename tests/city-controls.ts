@@ -12,7 +12,7 @@ const labels: Record<StopId, string> = {
 };
 
 export async function chooseStop(page: Page, destination: StopId) {
-  await page.getByRole("button", { name: "Куда едем?" }).click();
+  await page.locator("#orders-toggle:visible, #change-stop:visible").click();
   await page
     .getByRole("dialog", { name: "Куда едем?" })
     .getByRole("button", { name: new RegExp(`^${labels[destination]} `) })

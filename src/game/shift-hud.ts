@@ -41,7 +41,12 @@ export function formatDuration(minutes: number): string {
 const shortTime = (minutes: number) => formatTime(minutes).slice(0, 5);
 const totalBoxes = orders.reduce((total, order) => total + order.boxes, 0);
 
-export function stopPreview(shift: Shift, stop: CityStop, eta: number) {
+export function stopPreview(
+  shift: Shift,
+  stop: CityStop,
+  eta: number,
+  compact = false,
+) {
   if (stop.id === "warehouse") {
     return `На складе ${shift.warehouse} из 2 · Свободно мест ${cargoCapacity - shift.cargo}`;
   }
@@ -55,6 +60,15 @@ export function stopPreview(shift: Shift, stop: CityStop, eta: number) {
   if (!order) return "";
   const remaining = order.boxes - shift.delivered[order.id];
   if (!remaining) return "Доставка выполнена.";
+  if (compact) {
+    const window =
+      order.opensAt !== undefined && eta < order.opensAt
+        ? `Принимает с ${shortTime(order.opensAt)}`
+        : "";
+    return [window, shift.cargo === 0 ? "Кузов пуст" : ""]
+      .filter(Boolean)
+      .join(" · ");
+  }
   const cargo = `Осталось доставить ${remaining} · В кузове ${shift.cargo}`;
   if (order.opensAt === undefined) return cargo;
   const opens = shortTime(order.opensAt);
@@ -95,6 +109,7 @@ export function createShiftHud(handlers: {
   }
 
   toggle.addEventListener("click", () => chooser.showModal());
+  element("#change-stop").addEventListener("click", () => chooser.showModal());
   element("#close-orders").addEventListener("click", closeOrders);
   chooser.addEventListener("click", (event) => {
     if (event.target === chooser) closeOrders();
@@ -172,8 +187,7 @@ export function createShiftHud(handlers: {
     }
 
     const ended = Boolean(shift.endReason);
-    toggle.hidden = driving || ended;
-    if (toggle.hidden) closeOrders();
+    if (driving || ended) closeOrders();
     finish.hidden = ended;
     finish.disabled = driving;
     if (!ended) {
