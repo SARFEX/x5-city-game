@@ -137,6 +137,31 @@ test("скругляет поворот от Леры к складу в пре�
   };
 
   expectContinuousRoute(route, rounded);
+  expect(lanes.segments.map(({ minutesAtPoints }) => minutesAtPoints)).toEqual(
+    route.segments.map(({ minutesAtPoints }) => minutesAtPoints),
+  );
+  let tripMinutes = 0;
+  for (const { points, minutesAtPoints, maneuver } of rounded.segments) {
+    if (!minutesAtPoints)
+      throw new Error("Участок проезда потерял время графа");
+    expect(minutesAtPoints).toHaveLength(points.length);
+    expect(minutesAtPoints[0]).toBe(0);
+    const minutes = minutesAtPoints[minutesAtPoints.length - 1];
+    const length = routeLength(points);
+    let distanceAlong = 0;
+    for (let i = 1; i < points.length; i++) {
+      expect(minutesAtPoints[i]).toBeGreaterThanOrEqual(minutesAtPoints[i - 1]);
+      if (maneuver) {
+        distanceAlong += distance(points[i - 1], points[i]);
+        expect(minutesAtPoints[i]).toBeCloseTo(
+          (distanceAlong / length) * minutes,
+          12,
+        );
+      }
+    }
+    tripMinutes += minutes;
+  }
+  expect(tripMinutes).toBeCloseTo(route.minutes, 12);
   expect(after[0]).toEqual(graph.pointAt(lera));
   expect(after.at(-1)).toEqual(graph.pointAt(warehouse));
   expect(before).toContainEqual(center);

@@ -10,7 +10,7 @@ import {
 } from "./city/city-data";
 import { applyArterialLanes } from "./city/driving-lanes";
 import { type DrivingRoute, roundIntersections } from "./city/intersections";
-import { createRoadGraph, type Point } from "./city/navigation";
+import { createRoadGraph, type GraphRoute } from "./city/navigation";
 import { startAtRoadPosition } from "./city/route-resume";
 import { CityScene, type DriveStop } from "./game/city-scene";
 import { createGameConfig } from "./game/config";
@@ -19,6 +19,8 @@ import "./style.css";
 interface Trip {
   destination: CityStop;
   route: DrivingRoute;
+  graphRoute: GraphRoute;
+  graphOffset: number;
   start: number;
   arrival: number;
 }
@@ -30,14 +32,18 @@ function element<T extends HTMLElement>(selector: string): T {
 }
 
 function formatTime(minutes: number): string {
-  const whole = Math.floor(minutes);
-  const hours = String(Math.floor(whole / 60) % 24).padStart(2, "0");
-  const remainder = String(whole % 60).padStart(2, "0");
-  return `${hours}:${remainder}`;
+  const total = Math.floor(minutes * 60 + 1e-8);
+  const parts = [
+    Math.floor(total / 3600) % 24,
+    Math.floor(total / 60) % 60,
+    total % 60,
+  ];
+  return parts.map((part) => String(part).padStart(2, "0")).join(":");
 }
 
-function formatSpent(minutes: number): string {
-  const seconds = Math.floor(minutes * 60);
+function formatDuration(minutes: number): string {
+  const seconds = Math.round(minutes * 60);
+  if (minutes === 0) return "0 мин";
   if (seconds === 0) return "меньше 1 с";
   if (seconds < 60) return `${seconds} с`;
   const wholeMinutes = Math.floor(seconds / 60);
@@ -66,7 +72,8 @@ const roads = element<HTMLInputElement>("#show-roads");
 const roadToggle = element(".road-toggle");
 
 let parking = warehouse.parking;
-let roadPosition: Point | null = null;
+let roadside: { trip: Trip; stop: DriveStop; graphOffset: number } | null =
+  null;
 let minute = 15 * 60 + 40;
 let preview: Trip | null = null;
 let inProgress: Trip | null = null;
@@ -75,38 +82,52 @@ for (const stop of stops) {
   destinationSelect.add(new Option(stop.label, stop.id));
 }
 
+function planTrip(destination: CityStop): Trip | null {
+  if (roadside?.trip.destination.id === destination.id) {
+    return {
+      ...roadside.trip,
+      route: roadside.stop.remaining,
+      graphOffset: roadside.graphOffset,
+      start: minute,
+    };
+  }
+
+  const graphRoute = graph.findRoute(parking, destination.parking);
+  if (!graphRoute) return null;
+  let route = roundIntersections(
+    applyArterialLanes(graphRoute, world.height),
+    world.height,
+    wideTurnZones,
+  );
+  if (roadside) {
+    route = startAtRoadPosition(
+      route,
+      roadside.stop.position,
+      graph.pointAt(parking),
+    );
+  }
+  return {
+    destination,
+    route,
+    graphRoute,
+    graphOffset: 0,
+    start: minute,
+    arrival: minute + route.minutes,
+  };
+}
+
 function selectStop(stop: CityStop) {
   if (inProgress) return;
   destinationSelect.value = stop.id;
-  const route = graph.findRoute(parking, stop.parking);
-  let drivingRoute =
-    route &&
-    roundIntersections(
-      applyArterialLanes(route, world.height),
-      world.height,
-      wideTurnZones,
-    );
-  if (roadPosition && drivingRoute) {
-    drivingRoute = startAtRoadPosition(drivingRoute, roadPosition, {
-      point: graph.pointAt(parking),
-      edgeId: parking.edgeId,
-    });
-  }
-  preview = drivingRoute?.segments.length
-    ? {
-        destination: stop,
-        route: drivingRoute,
-        start: minute,
-        arrival: minute + drivingRoute.minutes,
-      }
-    : null;
+  const planned = planTrip(stop);
+  preview = planned?.route.segments.length ? planned : null;
   scene.showRoute(preview?.route ?? null);
   depart.disabled = !preview;
   duration.hidden = !preview;
-  if (preview) tripMinutes.textContent = `${preview.route.minutes} мин`;
+  if (preview) tripMinutes.textContent = formatDuration(preview.route.minutes);
   status.value = preview
     ? `Прибытие в ${formatTime(preview.arrival)}`
-    : route
+    : planned
       ? "Машина уже здесь. Выберите другую остановку."
       : "До этой остановки нет проезда.";
 }
@@ -115,7 +136,8 @@ function updateClock(value: number) {
   const time = formatTime(value);
   if (clock.dateTime === time) return;
   clock.dateTime = time;
-  clock.textContent = time;
+  const visible = time.slice(0, 5);
+  if (clock.textContent !== visible) clock.textContent = visible;
 }
 
 function finishTrip() {
@@ -133,7 +155,7 @@ function finishTrip() {
 function arrive(trip: Trip) {
   if (inProgress !== trip) return;
   parking = trip.destination.parking;
-  roadPosition = null;
+  roadside = null;
   minute = trip.arrival;
   carLocation.textContent = trip.destination.label;
   status.value = `Прибыли · ${trip.destination.label}`;
@@ -142,13 +164,16 @@ function arrive(trip: Trip) {
 
 function stopOnRoad(trip: Trip, stop: DriveStop) {
   if (inProgress !== trip) return;
-  const spent = trip.route.minutes * stop.progress;
-  minute = trip.start + spent;
-  parking = graph.nearestParking(stop.position, stop.segment.sourceEdges ?? []);
-  roadPosition = stop.position;
+  minute = trip.start + stop.spentMinutes;
+  const graphOffset = Math.min(
+    trip.graphRoute.minutes,
+    trip.graphOffset + stop.spentMinutes,
+  );
+  parking = graph.parkingAt(trip.graphRoute, graphOffset);
+  roadside = { trip, stop, graphOffset };
   destinationSelect.value = "";
   carLocation.textContent = "На дороге";
-  status.value = `Остановились · В пути ${formatSpent(spent)}`;
+  status.value = `Остановились · В пути ${formatDuration(stop.spentMinutes)}`;
   finishTrip();
 }
 
@@ -202,9 +227,9 @@ depart.addEventListener("click", () => {
   carLocation.textContent = "В пути";
   status.value = `В пути · ${trip.destination.label} · ${formatTime(trip.arrival)}`;
   scene.drive(trip.route, {
-    onProgress: (progress) => {
+    onTime: (spentMinutes) => {
       if (inProgress === trip) {
-        updateClock(trip.start + trip.route.minutes * progress);
+        updateClock(trip.start + spentMinutes);
       }
     },
     onArrival: () => arrive(trip),

@@ -1,12 +1,14 @@
-import type { DrivingSegment } from "../city/intersections";
+import type { DrivingRoute, DrivingSegment } from "../city/intersections";
 import type { Point } from "../city/navigation";
 
 interface MotionStep {
-  segment: DrivingSegment;
+  segmentIndex: number;
+  endPointIndex: number;
   from: Point;
   to: Point;
+  start: number;
   end: number;
-  duration: number;
+  minutesBeforeSegment: number;
 }
 
 export const brakingDuration = 0.2;
@@ -45,9 +47,30 @@ function travelSpeed({ kind, maneuver }: DrivingSegment): number {
   return kind === "arterial" ? 110 : 73;
 }
 
+function segmentMinutes(segment: DrivingSegment): number {
+  return segment.minutesAtPoints?.at(-1) ?? 0;
+}
+
+function fractionAt(step: MotionStep, time: number): number {
+  return Math.max(
+    0,
+    Math.min(1, (time - step.start) / (step.end - step.start)),
+  );
+}
+
+function pointAt(step: MotionStep, fraction: number): Point {
+  if (fraction === 0) return step.from;
+  if (fraction === 1) return step.to;
+  return {
+    x: step.from.x + (step.to.x - step.from.x) * fraction,
+    y: step.from.y + (step.to.y - step.from.y) * fraction,
+  };
+}
+
 export function createMotion(segments: readonly DrivingSegment[]) {
   const steps: MotionStep[] = [];
   let total = 0;
+  let totalMinutes = 0;
 
   for (const [index, segment] of segments.entries()) {
     const points = segment.points;
@@ -75,9 +98,19 @@ export function createMotion(segments: readonly DrivingSegment[]) {
         entrySlowdown * Math.max(0, 1 - (i - 1) / 4) +
         exitSlowdown * Math.max(0, 1 - (points.length - 1 - i) / 4);
       const duration = (length / speed) * (1 + slowdown);
+      const start = total;
       total += duration;
-      steps.push({ segment, from, to, end: total, duration });
+      steps.push({
+        segmentIndex: index,
+        endPointIndex: i,
+        from,
+        to,
+        start,
+        end: total,
+        minutesBeforeSegment: totalMinutes,
+      });
     }
+    totalMinutes += segmentMinutes(segment);
   }
 
   if (steps.length === 0) return null;
@@ -94,20 +127,65 @@ export function createMotion(segments: readonly DrivingSegment[]) {
   }
 
   function positionAt(time: number): Point {
-    if (time <= 0) return steps[0].from;
-    if (time >= total) return steps[steps.length - 1].to;
     const step = stepAt(time);
-    const progress = (time - step.end + step.duration) / step.duration;
-    return {
-      x: step.from.x + (step.to.x - step.from.x) * progress,
-      y: step.from.y + (step.to.y - step.from.y) * progress,
-    };
+    return pointAt(step, fractionAt(step, time));
+  }
+
+  function minutesInSegmentAt(step: MotionStep, fraction: number): number {
+    const minutes = segments[step.segmentIndex].minutesAtPoints;
+    if (!minutes) return 0;
+    const start = minutes[step.endPointIndex - 1];
+    const end = minutes[step.endPointIndex];
+    return start + (end - start) * fraction;
   }
 
   return {
     duration: total,
-    segmentAt(time: number) {
-      return stepAt(time).segment;
+    minutesAt(time: number) {
+      if (time <= 0) return 0;
+      if (time >= total) return totalMinutes;
+      const step = stepAt(time);
+      return (
+        step.minutesBeforeSegment +
+        minutesInSegmentAt(step, fractionAt(step, time))
+      );
+    },
+    remainingAt(time: number): DrivingRoute {
+      if (time <= 0) return { minutes: totalMinutes, segments };
+      if (time >= total) return { minutes: 0, segments: [] };
+
+      const step = stepAt(time);
+      const fraction = fractionAt(step, time);
+      const segment = segments[step.segmentIndex];
+      const remaining = segments.slice(step.segmentIndex + 1);
+      const firstUnusedPoint =
+        fraction === 1 ? step.endPointIndex + 1 : step.endPointIndex;
+      if (firstUnusedPoint < segment.points.length) {
+        const trimmed: DrivingSegment = {
+          ...segment,
+          points: [
+            pointAt(step, fraction),
+            ...segment.points.slice(firstUnusedPoint),
+          ],
+        };
+        if (segment.minutesAtPoints) {
+          const minutes = minutesInSegmentAt(step, fraction);
+          trimmed.minutesAtPoints = [
+            0,
+            ...segment.minutesAtPoints
+              .slice(firstUnusedPoint)
+              .map((sample) => sample - minutes),
+          ];
+        }
+        remaining.unshift(trimmed);
+      }
+      return {
+        minutes: remaining.reduce(
+          (sum, segment) => sum + segmentMinutes(segment),
+          0,
+        ),
+        segments: remaining,
+      };
     },
     poseAt(time: number) {
       const before = positionAt(time - 0.14);

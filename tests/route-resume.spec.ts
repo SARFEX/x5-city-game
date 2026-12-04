@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { createRoadGraph } from "../src/city/navigation";
 import { startAtRoadPosition } from "../src/city/route-resume";
 
-test("привязывает остановку к дороге текущей поездки на пересечении линий графа", () => {
+test("выбирает привязку по пройденной стоимости и сохраняет связность дороги", () => {
   const graph = createRoadGraph({
     nodes: [
       { id: "west", x: 0, y: 0 },
@@ -32,32 +32,35 @@ test("привязывает остановку к дороге текущей �
     ],
   });
   const position = { x: 45, y: 6 };
-  const anchor = graph.nearestParking(position, ["street"]);
+  const origin = { edgeId: "street", t: 0 };
   const destination = { edgeId: "street", t: 1 };
+  const original = graph.findRoute(origin, destination);
+  if (!original) throw new Error("Улица недоступна");
+  const spent = original.minutes / 2;
+  const anchor = graph.parkingAt(original, spent);
   const route = graph.findRoute(anchor, destination);
   if (!route) throw new Error("Улица недоступна");
   expect(anchor).toEqual({ edgeId: "street", t: 0.5 });
+  expect(spent + route.minutes).toBeCloseTo(original.minutes, 10);
   expect(graph.findRoute(anchor, { edgeId: "crossing", t: 1 })).toBeNull();
-  const resumed = startAtRoadPosition(route, position, {
-    point: graph.pointAt(anchor),
-    edgeId: anchor.edgeId,
-  });
+  const resumed = startAtRoadPosition(route, position, graph.pointAt(anchor));
   expect(resumed.minutes).toBe(route.minutes);
   expect(resumed.segments[0].points[0]).toBe(position);
   expect(resumed.segments[0].points[1].y).toBeGreaterThan(0);
   expect(resumed.segments.at(-1)?.points.at(-1)).toEqual(
     graph.pointAt(destination),
   );
-  expect(resumed.segments[0].sourceEdges).toEqual(["street"]);
+  expect(resumed.segments[0].minutesAtPoints).toEqual(
+    route.segments[0].minutesAtPoints,
+  );
 });
 
 test("доводит машину до парковки при совпадении привязки и пункта назначения", () => {
   const point = { x: 30, y: 20 };
   const position = { x: 30, y: 25 };
-  const anchor = { point, edgeId: "street" };
   const route = { minutes: 0, segments: [] };
-  expect(startAtRoadPosition(route, point, anchor)).toBe(route);
-  const resumed = startAtRoadPosition(route, position, anchor);
+  expect(startAtRoadPosition(route, point, point)).toBe(route);
+  const resumed = startAtRoadPosition(route, position, point);
   expect(resumed.segments[0].points).toEqual([position, point]);
   expect(resumed.minutes).toBe(0);
 });

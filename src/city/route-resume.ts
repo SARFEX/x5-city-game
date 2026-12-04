@@ -6,14 +6,11 @@ const mergeDistance = 24;
 export function startAtRoadPosition(
   route: DrivingRoute,
   position: Point,
-  anchor: { point: Point; edgeId: string },
+  anchor: Point,
 ): DrivingRoute {
   const first = route.segments[0]?.points[0];
   if (!first) {
-    if (
-      Math.hypot(anchor.point.x - position.x, anchor.point.y - position.y) <
-      1e-6
-    ) {
+    if (Math.hypot(anchor.x - position.x, anchor.y - position.y) < 1e-6) {
       return route;
     }
     return {
@@ -21,8 +18,8 @@ export function startAtRoadPosition(
       segments: [
         {
           kind: "local",
-          points: [position, anchor.point],
-          sourceEdges: [anchor.edgeId],
+          points: [position, anchor],
+          minutesAtPoints: [0, 0],
         },
       ],
     };

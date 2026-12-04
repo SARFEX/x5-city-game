@@ -25,8 +25,95 @@ test("замедляет машину у стыка, плавно меняет �
   expect(turn.position.y).toBeCloseTo(corner.y);
   expect(turn.angle).toBeCloseTo(45);
   expect(motion.poseAt(motion.duration)).toEqual({ position: end, angle: 90 });
-  expect(motion.segmentAt(motion.duration / 4)).toBe(segments[0]);
-  expect(motion.segmentAt((motion.duration * 3) / 4)).toBe(segments[1]);
+});
+
+test("время зависит от стоимости текущего участка и его пройденной части", () => {
+  const junction = { x: 110, y: 0 };
+  const segments: DrivingSegment[] = [
+    {
+      kind: "arterial",
+      points: [{ x: 0, y: 0 }, junction],
+      minutesAtPoints: [0, 2],
+    },
+    {
+      kind: "local",
+      points: [junction, { x: 183, y: 0 }],
+      minutesAtPoints: [0, 5],
+    },
+  ];
+  const motion = createMotion(segments);
+  if (!motion) throw new Error("У маршрута нет траектории");
+
+  expect(motion.duration).toBe(2);
+  expect(motion.minutesAt(0)).toBe(0);
+  expect(motion.minutesAt(0.5)).toBe(1);
+  expect(motion.minutesAt(1)).toBe(2);
+  expect(motion.minutesAt(1.5)).toBe(4.5);
+  expect(motion.minutesAt(2)).toBe(7);
+  expect(motion.remainingAt(1).segments[0]).toBe(segments[1]);
+  expect(motion.remainingAt(2)).toEqual({ minutes: 0, segments: [] });
+
+  const almostArrived = motion.duration - 1e-10;
+  const remaining = motion.remainingAt(almostArrived);
+  expect(remaining.minutes).toBeGreaterThan(0);
+  expect(motion.minutesAt(almostArrived) + remaining.minutes).toBeCloseTo(7);
+  expect(remaining.segments[0].points[0]).toEqual(
+    motion.poseAt(almostArrived).position,
+  );
+});
+
+test("повторная остановка на повороте сохраняет траекторию и остаток стоимости", () => {
+  const entry = { x: 73, y: 0 };
+  const turn = { x: 95, y: 0 };
+  const exit = { x: 95, y: 22 };
+  const segments: DrivingSegment[] = [
+    {
+      kind: "local",
+      points: [{ x: 0, y: 0 }, entry],
+      minutesAtPoints: [0, 4],
+    },
+    {
+      kind: "local",
+      maneuver: true,
+      points: [entry, turn, exit],
+      minutesAtPoints: [0, 1, 3],
+    },
+    {
+      kind: "local",
+      points: [exit, { x: 95, y: 95 }],
+      minutesAtPoints: [0, 2],
+    },
+  ];
+  const motion = createMotion(segments);
+  if (!motion) throw new Error("У маршрута нет траектории");
+
+  const stop = 73 / 44 + 0.25;
+  const spent = motion.minutesAt(stop);
+  const remaining = motion.remainingAt(stop);
+  const stoppedPosition = motion.poseAt(stop).position;
+  expect(spent).toBeCloseTo(4.5);
+  expect(remaining.minutes).toBeCloseTo(4.5);
+  expect(remaining.segments[0]).toMatchObject({
+    maneuver: true,
+    points: [stoppedPosition, turn, exit],
+  });
+  expect(remaining.segments[0].minutesAtPoints?.[0]).toBe(0);
+  expect(remaining.segments[0].minutesAtPoints?.[1]).toBeCloseTo(0.5);
+  expect(remaining.segments[0].minutesAtPoints?.[2]).toBeCloseTo(2.5);
+  expect(remaining.segments[1]).toBe(segments[2]);
+  expect(motion.remainingAt(73 / 44 + 0.5).segments[0].points).toEqual([
+    turn,
+    exit,
+  ]);
+
+  const resumed = createMotion(remaining.segments);
+  if (!resumed) throw new Error("У остатка маршрута нет траектории");
+
+  expect(resumed.poseAt(0).position).toEqual(stoppedPosition);
+  expect(resumed.minutesAt(0.5)).toBeCloseTo(1.5);
+  const finalLeg = resumed.remainingAt(0.5);
+  expect(finalLeg.segments[0].points[0]).toEqual(resumed.poseAt(0.5).position);
+  expect(spent + resumed.minutesAt(0.5) + finalLeg.minutes).toBeCloseTo(9);
 });
 
 test("за 200 мс останавливает машину, продвигая её всё медленнее", () => {

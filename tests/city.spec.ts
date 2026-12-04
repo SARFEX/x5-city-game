@@ -1,4 +1,11 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Locator, test } from "@playwright/test";
+
+const durationText = /^\d+ мин(?: \d+ с)?$/;
+
+async function previewArrival(status: Locator): Promise<string> {
+  await expect(status).toHaveText(/^Прибытие в \d{2}:\d{2}:\d{2}$/);
+  return (await status.textContent())?.slice(-8) ?? "";
+}
 
 test("превью и полная поездка используют одно время прибытия", async ({
   page,
@@ -17,22 +24,20 @@ test("превью и полная поездка используют одно 
   await expect(canvas).toBeInViewport({ ratio: 0.99 });
   await expect(destination).toHaveValue("pavel");
   await expect(time).toHaveText("15:40");
-  await expect(page.locator("#trip-duration")).toHaveText(
-    "Время в пути 21 мин",
-  );
-  await expect(status).toHaveText("Прибытие в 16:01");
+  await expect(page.locator("#trip-minutes")).toHaveText(durationText);
+  const eta = await previewArrival(status);
   await page.getByRole("button", { name: "Приблизить" }).tap();
   await page.getByRole("button", { name: "К машине" }).tap();
   await expect(time).toHaveText("15:40");
-  await expect(status).toHaveText("Прибытие в 16:01");
+  await expect(status).toHaveText(`Прибытие в ${eta}`);
 
   await page.getByRole("button", { name: "Поехать" }).tap();
   await expect(destination).toBeDisabled();
   await expect(time).not.toHaveText("15:40");
-  await expect(time).not.toHaveText("16:01");
+  await expect(time).not.toHaveAttribute("datetime", eta);
   await expect(destination).toBeDisabled();
   await expect(status).toHaveText("Прибыли · Павел Ильич", { timeout: 25_000 });
-  await expect(time).toHaveText("16:01");
+  await expect(time).toHaveAttribute("datetime", eta);
   await expect(page.getByRole("button", { name: "Поехать" })).toBeDisabled();
   expect(errors).toEqual([]);
 });
@@ -43,25 +48,31 @@ test("пропуск проезда применяет только одну п�
   await page.goto("/");
   const time = page.locator("#city-time");
   const destination = page.getByLabel("Куда едем");
+  const status = page.getByRole("status");
+  const eta = await previewArrival(status);
+  const duration = (await page.locator("#trip-minutes").textContent()) ?? "";
+  expect(duration).toMatch(durationText);
   await page.getByRole("button", { name: "Поехать" }).tap();
   await page.getByRole("button", { name: "Пропустить поездку" }).tap();
-  await expect(time).toHaveText("16:01");
+  await expect(time).toHaveAttribute("datetime", eta);
   await expect(page.locator("#car-location")).toHaveText("Павел Ильич");
   await expect(
     page.getByRole("button", { name: "Пропустить поездку" }),
   ).toBeHidden();
   await destination.selectOption("warehouse");
-  await expect(page.locator("#trip-minutes")).toHaveText("21 мин");
-  await expect(page.getByRole("status")).toHaveText("Прибытие в 16:22");
-  await expect(time).toHaveText("16:01");
+  await expect(page.locator("#trip-minutes")).toHaveText(duration);
+  const returnEta = await previewArrival(status);
+  expect(returnEta > eta).toBe(true);
+  await expect(time).toHaveAttribute("datetime", eta);
 });
 
 test("уменьшенное движение завершает тот же проезд", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
+  const eta = await previewArrival(page.getByRole("status"));
   await page.getByRole("button", { name: "Поехать" }).click();
   await expect(page.getByRole("status")).toHaveText("Прибыли · Павел Ильич");
-  await expect(page.locator("#city-time")).toHaveText("16:01");
+  await expect(page.locator("#city-time")).toHaveAttribute("datetime", eta);
   await expect(
     page.getByRole("button", { name: "Пропустить поездку" }),
   ).toBeHidden();
@@ -99,18 +110,45 @@ test("Стоп фиксирует частичное время и позвол�
   await expect(stop).toBeHidden();
   await expect(skip).toBeHidden();
 
-  const stoppedAt = await time.textContent();
+  const stoppedAt = await time.getAttribute("datetime");
   await destination.selectOption("warehouse");
-  await expect(page.locator("#trip-minutes")).toHaveText(/^[1-9]\d? мин$/);
-  const eta = (await status.textContent())?.match(/\d{2}:\d{2}/)?.[0];
-  expect(eta).toBeDefined();
+  await expect(page.locator("#trip-minutes")).toHaveText(durationText);
+  const eta = await previewArrival(status);
   await page.getByRole("button", { name: "К машине" }).tap();
-  expect(await time.textContent()).toBe(stoppedAt);
+  expect(await time.getAttribute("datetime")).toBe(stoppedAt);
   await depart.tap();
   await skip.tap();
   await expect(status).toHaveText("Прибыли · Склад X5");
-  expect(await time.textContent()).toBe(eta);
+  await expect(time).toHaveAttribute("datetime", eta);
   expect(errors).toEqual([]);
+});
+
+test("повторные остановки и осмотр другого маршрута сохраняют исходное ETA", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const destination = page.getByLabel("Куда едем");
+  const status = page.getByRole("status");
+  const time = page.locator("#city-time");
+  const depart = page.getByRole("button", { name: "Поехать" });
+  const stop = page.getByRole("button", { name: "Стоп", exact: true });
+  const originalEta = await previewArrival(status);
+  for (let i = 0; i < 2; i++) {
+    const start = await time.getAttribute("datetime");
+    if (!start) throw new Error("У часов нет начального времени");
+    await depart.tap();
+    await expect(time).not.toHaveAttribute("datetime", start);
+    await stop.tap();
+    await expect(status).toHaveText(/^Остановились/);
+    await destination.selectOption("lera");
+    expect(await previewArrival(status)).not.toBe(originalEta);
+    await destination.selectOption("pavel");
+    await expect(status).toHaveText(`Прибытие в ${originalEta}`);
+  }
+  await depart.tap();
+  await page.getByRole("button", { name: "Пропустить поездку" }).tap();
+  await expect(status).toHaveText("Прибыли · Павел Ильич");
+  await expect(time).toHaveAttribute("datetime", originalEta);
 });
 
 test("щипок и смена ориентации сохраняют превью и игровое время", async ({
@@ -120,6 +158,7 @@ test("щипок и смена ориентации сохраняют прев�
   const destination = page.getByLabel("Куда едем");
   const canvas = page.locator("#game canvas");
   await expect(destination).toHaveValue("pavel");
+  const eta = await previewArrival(page.getByRole("status"));
   const before = await canvas.screenshot();
   const touch = await page.context().newCDPSession(page);
   await touch.send("Input.dispatchTouchEvent", {
@@ -147,6 +186,6 @@ test("щипок и смена ориентации сохраняют прев�
   await expect(page.getByRole("button", { name: "К машине" })).toBeInViewport();
   await expect(destination).toHaveValue("pavel");
   await expect(page.locator("#city-time")).toHaveText("15:40");
-  await expect(page.locator("#trip-minutes")).toHaveText("21 мин");
-  await expect(page.getByRole("status")).toHaveText("Прибытие в 16:01");
+  await expect(page.locator("#trip-minutes")).toHaveText(durationText);
+  await expect(page.getByRole("status")).toHaveText(`Прибытие в ${eta}`);
 });

@@ -13,7 +13,8 @@ export type RoadKind = "arterial" | "local";
 export interface RoadSegment {
   kind: RoadKind;
   points: readonly Point[];
-  sourceEdges?: readonly string[];
+  // Elapsed graph minutes at each point, measured from the start of this segment.
+  minutesAtPoints?: readonly number[];
 }
 
 export interface Route {
@@ -21,11 +22,23 @@ export interface Route {
   minutes: number;
 }
 
+export interface GraphRoadSegment extends RoadSegment {
+  from: Parking;
+  to: Parking;
+  minutesAtPoints: readonly number[];
+}
+
+export interface GraphRoute extends Route {
+  from: Parking;
+  to: Parking;
+  segments: readonly GraphRoadSegment[];
+}
+
 export interface RoadGraph {
   roads: readonly RoadSegment[];
   pointAt(parking: Parking): Point;
-  nearestParking(position: Point, sourceEdges: readonly string[]): Parking;
-  findRoute(from: Parking, to: Parking): Route | null;
+  parkingAt(route: GraphRoute, spent: number): Parking;
+  findRoute(from: Parking, to: Parking): GraphRoute | null;
 }
 
 type Curve = readonly [Point, Point, Point, Point];
@@ -36,8 +49,7 @@ interface RoadEdge {
   b: string;
   bidirectional: boolean;
   curve: Curve;
-  segment: RoadSegment;
-  minutes: number;
+  segment: GraphRoadSegment;
 }
 
 interface Cut {
@@ -48,7 +60,7 @@ interface Cut {
 interface Connection {
   from: Junction;
   to: Junction;
-  segment: RoadSegment;
+  segment: GraphRoadSegment;
   reversed: boolean;
   minutes: number;
 }
@@ -99,15 +111,54 @@ function pathLength(points: readonly Point[]): number {
   return length;
 }
 
-function sliceSegment(edge: RoadEdge, start: number, end: number): RoadSegment {
+function minutesAt(segment: GraphRoadSegment, t: number): number {
+  const { minutesAtPoints } = segment;
+  const at = t * (minutesAtPoints.length - 1);
+  const before = Math.floor(at);
+  const start = minutesAtPoints[before];
+  const end = minutesAtPoints[Math.ceil(at)];
+  return start + (end - start) * (at - before);
+}
+
+function parameterAt(
+  minutesAtPoints: readonly number[],
+  target: number,
+): number {
+  const next = minutesAtPoints.findIndex((minutes) => minutes >= target);
+  if (next === 0) return 0;
+  if (next === -1) return 1;
+
+  const before = minutesAtPoints[next - 1];
+  const after = minutesAtPoints[next];
+  const progress = (target - before) / (after - before);
+  return (next - 1 + progress) / (minutesAtPoints.length - 1);
+}
+
+function sliceSegment(
+  edge: RoadEdge,
+  start: number,
+  end: number,
+): GraphRoadSegment {
   const points = [pointOnCurve(edge.curve, start)];
-  const samples = edge.segment.points;
+  const minutesAtPoints = [0];
+  const { points: samples, from, to } = edge.segment;
+  const startMinutes = minutesAt(edge.segment, start);
   for (let i = 1; i < samples.length - 1; i++) {
     const t = i / (samples.length - 1);
-    if (t > start && t < end) points.push(samples[i]);
+    if (t > start && t < end) {
+      points.push(samples[i]);
+      minutesAtPoints.push(edge.segment.minutesAtPoints[i] - startMinutes);
+    }
   }
   points.push(pointOnCurve(edge.curve, end));
-  return { ...edge.segment, points };
+  minutesAtPoints.push(minutesAt(edge.segment, end) - startMinutes);
+  return {
+    ...edge.segment,
+    from: { ...from, t: start },
+    to: { ...to, t: end },
+    points,
+    minutesAtPoints,
+  };
 }
 
 function parkingCut(edge: RoadEdge, { t, edgeId }: Parking): Cut {
@@ -123,7 +174,7 @@ function shortestRoute(
   connections: ReadonlyMap<Junction, readonly Connection[]>,
   start: Junction,
   destination: Junction,
-): Route | null {
+): Pick<GraphRoute, "minutes" | "segments"> | null {
   const pending = new Map<Junction, number>([[start, 0]]);
   const settled = new Set<Junction>();
   const previous = new Map<Junction, Connection>();
@@ -139,7 +190,7 @@ function shortestRoute(
     }
 
     if (junction === destination) {
-      const segments: RoadSegment[] = [];
+      const segments: GraphRoadSegment[] = [];
       for (
         let step = previous.get(destination);
         step;
@@ -149,12 +200,17 @@ function shortestRoute(
           step.reversed
             ? {
                 ...step.segment,
+                from: step.segment.to,
+                to: step.segment.from,
                 points: [...step.segment.points].reverse(),
+                minutesAtPoints: step.segment.minutesAtPoints
+                  .map((minutes) => step.minutes - minutes)
+                  .reverse(),
               }
             : step.segment,
         );
       }
-      return { minutes: Math.ceil(minutes), segments: segments.reverse() };
+      return { minutes, segments: segments.reverse() };
     }
 
     pending.delete(junction);
@@ -225,13 +281,27 @@ export function createRoadGraph(data: unknown): RoadGraph {
     const points = Array.from({ length: intervals + 1 }, (_, i) =>
       pointOnCurve(curve, i / intervals),
     );
+    const speed = pixelsPerMinute[edge.kind];
+    let length = 0;
+    const minutesAtPoints = points.map((point, index) => {
+      if (index > 0) {
+        const previous = points[index - 1];
+        length += Math.hypot(point.x - previous.x, point.y - previous.y);
+      }
+      return length / speed;
+    });
     edges.set(edge.id, {
       a: edge.a,
       b: edge.b,
       bidirectional: edge.bidirectional,
       curve,
-      segment: { kind: edge.kind, points, sourceEdges: [edge.id] },
-      minutes: pathLength(points) / pixelsPerMinute[edge.kind],
+      segment: {
+        kind: edge.kind,
+        points,
+        minutesAtPoints,
+        from: { edgeId: edge.id, t: 0 },
+        to: { edgeId: edge.id, t: 1 },
+      },
     });
   }
 
@@ -247,40 +317,31 @@ export function createRoadGraph(data: unknown): RoadGraph {
       const edge = getEdge(parking.edgeId);
       return pointOnCurve(edge.curve, parkingCut(edge, parking).t);
     },
-    nearestParking(position, sourceEdges) {
-      let nearest: Parking | undefined;
-      let nearestDistance = Number.POSITIVE_INFINITY;
-      for (const edgeId of sourceEdges) {
-        const { points } = getEdge(edgeId).segment;
-        const intervals = points.length - 1;
-        for (let i = 0; i < intervals; i++) {
-          const a = points[i];
-          const b = points[i + 1];
-          const x = b.x - a.x;
-          const y = b.y - a.y;
-          const lengthSquared = x * x + y * y;
-          const progress = lengthSquared
-            ? Math.max(
-                0,
-                Math.min(
-                  1,
-                  ((position.x - a.x) * x + (position.y - a.y) * y) /
-                    lengthSquared,
-                ),
-              )
-            : 0;
-          const distance = Math.hypot(
-            position.x - a.x - x * progress,
-            position.y - a.y - y * progress,
-          );
-          if (distance < nearestDistance) {
-            nearestDistance = distance;
-            nearest = { edgeId, t: (i + progress) / intervals };
-          }
+    parkingAt(route, spent) {
+      if (spent <= 0) return route.from;
+      if (spent >= route.minutes) return route.to;
+
+      let elapsed = 0;
+      for (const segment of route.segments) {
+        const duration =
+          segment.minutesAtPoints[segment.minutesAtPoints.length - 1];
+        const end = elapsed + duration;
+        if (spent === end) return segment.to;
+        if (spent < end) {
+          const edgeId = segment.from.edgeId;
+          const edge = getEdge(edgeId).segment;
+          const direction = Math.sign(segment.to.t - segment.from.t);
+          const target =
+            minutesAt(edge, segment.from.t) + direction * (spent - elapsed);
+          const parameter = parameterAt(edge.minutesAtPoints, target);
+          const low = Math.min(segment.from.t, segment.to.t);
+          const high = Math.max(segment.from.t, segment.to.t);
+          const t = Math.max(low, Math.min(high, parameter));
+          return { edgeId, t };
         }
+        elapsed = end;
       }
-      if (!nearest) throw new RangeError("No source road for parking");
-      return nearest;
+      return route.to;
     },
     findRoute(from, to) {
       const fromEdge = getEdge(from.edgeId);
@@ -291,7 +352,7 @@ export function createRoadGraph(data: unknown): RoadGraph {
         start.junction === destination.junction ||
         (fromEdge === toEdge && from.t === to.t)
       ) {
-        return { segments: [], minutes: 0 };
+        return { from, to, segments: [], minutes: 0 };
       }
 
       const connections = new Map<Junction, Connection[]>();
@@ -317,9 +378,7 @@ export function createRoadGraph(data: unknown): RoadGraph {
           const segment = wholeEdge
             ? edge.segment
             : sliceSegment(edge, a.t, b.t);
-          const minutes = wholeEdge
-            ? edge.minutes
-            : pathLength(segment.points) / pixelsPerMinute[segment.kind];
+          const minutes = segment.minutesAtPoints[segment.points.length - 1];
 
           connect({
             from: a.junction,
@@ -340,7 +399,12 @@ export function createRoadGraph(data: unknown): RoadGraph {
         }
       }
 
-      return shortestRoute(connections, start.junction, destination.junction);
+      const route = shortestRoute(
+        connections,
+        start.junction,
+        destination.junction,
+      );
+      return route && { from, to, ...route };
     },
   };
 }

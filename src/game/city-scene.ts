@@ -6,7 +6,7 @@ import {
   stops,
   world,
 } from "../city/city-data";
-import type { DrivingRoute, DrivingSegment } from "../city/intersections";
+import type { DrivingRoute } from "../city/intersections";
 import type { Point, RoadSegment, Route } from "../city/navigation";
 import {
   brakingDuration,
@@ -24,13 +24,13 @@ interface CitySceneOptions {
 }
 
 export interface DriveStop {
-  progress: number;
+  spentMinutes: number;
   position: Point;
-  segment: DrivingSegment;
+  remaining: DrivingRoute;
 }
 
 interface DriveCallbacks {
-  onProgress: (progress: number) => void;
+  onTime: (spentMinutes: number) => void;
   onArrival: () => void;
   onStop: (stop: DriveStop) => void;
 }
@@ -38,6 +38,7 @@ interface DriveCallbacks {
 interface Drive {
   motion: NonNullable<ReturnType<typeof createMotion>>;
   callbacks: DriveCallbacks;
+  minutes: number;
   elapsed: number;
   braking: { startedAt: number; elapsed: number } | null;
 }
@@ -169,13 +170,19 @@ export class CityScene extends Phaser.Scene {
     if (this.trip) return;
     const motion = createMotion(route.segments);
     if (!motion) {
-      callbacks.onProgress(1);
+      callbacks.onTime(route.minutes);
       callbacks.onArrival();
       return;
     }
-    this.trip = { motion, callbacks, elapsed: 0, braking: null };
+    this.trip = {
+      motion,
+      callbacks,
+      minutes: route.minutes,
+      elapsed: 0,
+      braking: null,
+    };
     this.focusCar();
-    callbacks.onProgress(0);
+    callbacks.onTime(0);
   }
 
   stopDrive(): boolean {
@@ -220,15 +227,15 @@ export class CityScene extends Phaser.Scene {
 
     const { position, angle } = motion.poseAt(trip.elapsed);
     this.moveCar(position, angle);
-    const progress = trip.elapsed / motion.duration;
+    const spentMinutes = motion.minutesAt(trip.elapsed);
     const stopped = braking && braking.elapsed >= brakingDuration;
     if (stopped) this.trip = null;
-    callbacks.onProgress(progress);
+    callbacks.onTime(spentMinutes);
     if (stopped) {
       callbacks.onStop({
-        progress,
+        spentMinutes,
         position,
-        segment: motion.segmentAt(trip.elapsed),
+        remaining: motion.remainingAt(trip.elapsed),
       });
     }
   }
@@ -237,7 +244,7 @@ export class CityScene extends Phaser.Scene {
     const { position, angle } = trip.motion.poseAt(trip.motion.duration);
     this.moveCar(position, angle);
     this.trip = null;
-    trip.callbacks.onProgress(1);
+    trip.callbacks.onTime(trip.minutes);
     trip.callbacks.onArrival();
   }
 

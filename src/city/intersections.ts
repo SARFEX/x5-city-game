@@ -40,9 +40,12 @@ function sample(road: MeasuredRoad, at: number) {
   const b = points[end];
   const length = road.distances[end] - road.distances[end - 1];
   const ratio = (at - road.distances[end - 1]) / length;
+  const minutes = road.segment.minutesAtPoints;
   return {
     point: { x: a.x + (b.x - a.x) * ratio, y: a.y + (b.y - a.y) * ratio },
     heading: Math.atan2(b.y - a.y, b.x - a.x),
+    minutes:
+      minutes && minutes[end - 1] + (minutes[end] - minutes[end - 1]) * ratio,
   };
 }
 
@@ -80,7 +83,7 @@ function connector(
   outgoing: MeasuredRoad,
   setback: number,
   clearance: number,
-): DrivingSegment | undefined {
+) {
   const from = incoming.length - setback;
   const start = sample(incoming, from);
   const end = sample(outgoing, setback);
@@ -123,6 +126,7 @@ function connector(
     ...intermediatePoints(outgoing, 0, setback),
     d,
   ];
+  const measured = measure({ kind: "local", points });
   if (
     !points.every((point) =>
       original.some(
@@ -130,7 +134,7 @@ function connector(
           i > 0 && pointToEdge(point, original[i - 1], to) <= clearance,
       ),
     ) ||
-    measure({ kind: "local", points }).length >= 2 * setback
+    measured.length >= 2 * setback
   ) {
     return undefined;
   }
@@ -138,18 +142,20 @@ function connector(
   const bothArterial =
     incoming.segment.kind === "arterial" &&
     outgoing.segment.kind === "arterial";
-  const sourceEdges = [
-    ...new Set([
-      ...(incoming.segment.sourceEdges ?? []),
-      ...(outgoing.segment.sourceEdges ?? []),
-    ]),
-  ];
-  return {
+  const curve: DrivingSegment = {
     kind: bothArterial ? "arterial" : "local",
     maneuver: true,
     points,
-    sourceEdges,
   };
+  const incomingTotal = incoming.segment.minutesAtPoints?.at(-1);
+  if (incomingTotal !== undefined || end.minutes !== undefined) {
+    const minutes =
+      (incomingTotal ?? 0) - (start.minutes ?? 0) + (end.minutes ?? 0);
+    curve.minutesAtPoints = measured.distances.map(
+      (distance) => minutes * (distance / measured.length),
+    );
+  }
+  return { curve, cut: setback, start, end };
 }
 
 function findTurn(
@@ -188,9 +194,8 @@ function findTurn(
     : [5, 8, 11][arterialCount] * depth;
 
   for (const scale of [1, 0.7, 0.5]) {
-    const cut = setback * scale;
-    const curve = connector(incoming, outgoing, cut, clearance);
-    if (curve) return { curve, cut };
+    const turn = connector(incoming, outgoing, setback * scale, clearance);
+    if (turn) return turn;
   }
   return undefined;
 }
@@ -212,18 +217,29 @@ export function roundIntersections(
     const entry = turns[index - 1];
     const exit = turns[index];
     if (entry || exit) {
+      const { points, minutesAtPoints } = road.segment;
+      const from = entry?.cut ?? 0;
+      const to = road.length - (exit?.cut ?? 0);
+      const kept = road.distances
+        .map((_, i) => i)
+        .filter((i) => road.distances[i] > from && road.distances[i] < to);
+      const startMinutes = entry?.end.minutes ?? 0;
+      const endMinutes = exit?.start.minutes ?? minutesAtPoints?.at(-1);
       segments.push({
         ...road.segment,
         points: [
-          entry?.curve.points.at(-1) ?? road.segment.points[0],
-          ...intermediatePoints(
-            road,
-            entry?.cut ?? 0,
-            road.length - (exit?.cut ?? 0),
-          ),
-          exit?.curve.points[0] ??
-            road.segment.points[road.segment.points.length - 1],
+          entry?.end.point ?? points[0],
+          ...kept.map((i) => points[i]),
+          exit?.start.point ?? points[points.length - 1],
         ],
+        minutesAtPoints:
+          minutesAtPoints && endMinutes !== undefined
+            ? [
+                0,
+                ...kept.map((i) => minutesAtPoints[i] - startMinutes),
+                endMinutes - startMinutes,
+              ]
+            : undefined,
       });
     } else {
       segments.push(road.segment);
