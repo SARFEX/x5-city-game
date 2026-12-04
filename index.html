@@ -6,69 +6,88 @@
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover"
     >
+    <meta name="theme-color" content="#183b30">
     <title>Выручаем - Герои добрых дел</title>
   </head>
   <body>
     <main id="game" aria-label="Карта города"></main>
-    <aside class="city-hud" aria-label="Управление поездкой">
-      <div class="city-top">
-        <header class="city-header" hidden>
-          <div class="city-clock">
-            <time id="city-time">15:40</time>
-            <span>Смена до <time id="shift-closes"></time></span>
-          </div>
-          <div id="cargo-status" class="cargo-status">
-            <div class="cargo-slots">
-              <span
-                class="cargo-slot"
-                data-cargo-slot
-                aria-hidden="true"
-              ></span>
-              <span
-                class="cargo-slot"
-                data-cargo-slot
-                aria-hidden="true"
-              ></span>
-            </div>
-            <span>В кузове <strong id="cargo-count"></strong></span>
-          </div>
-          <div class="city-progress">
-            <span>Адреса <strong id="order-progress"></strong></span>
-            <span>Коробки <strong id="box-progress"></strong></span>
-          </div>
-          <button
-            type="button"
-            id="orders-toggle"
-            aria-controls="order-list"
-            aria-expanded="false"
-          >
-            Заказы
-          </button>
-        </header>
-        <section
-          id="order-list"
-          class="order-list"
-          aria-label="Список заказов"
-          hidden
-        ></section>
-      </div>
-      <div class="city-dock">
-        <div class="city-tools">
-          <button type="button" id="finish-shift" aria-haspopup="dialog" hidden>
-            Завершить смену
-          </button>
-          <nav class="city-controls" aria-label="Управление картой" hidden>
-            <label class="road-toggle" hidden>
-              <input id="show-roads" type="checkbox"> Дороги
-            </label>
-            <button type="button" id="zoom-out" aria-label="Отдалить">−</button>
-            <button type="button" id="zoom-in" aria-label="Приблизить">
-              +
-            </button>
-            <button type="button" id="find-car">К машине</button>
-          </nav>
+    <aside class="city-hud" aria-label="Управление сменой">
+      <header class="city-header" hidden>
+        <div class="city-clock">
+          <time id="city-time">15:40</time>
+          <span>до <time id="shift-closes"></time></span>
         </div>
-        <section class="trip-panel" aria-label="Поездка">
+        <div id="cargo-status" class="cargo-status">
+          <div class="cargo-slots" aria-hidden="true">
+            <span class="cargo-slot" data-cargo-slot></span>
+            <span class="cargo-slot" data-cargo-slot></span>
+          </div>
+          <span>Груз <strong id="cargo-count"></strong></span>
+        </div>
+        <div class="city-progress">
+          <strong id="order-progress"></strong><span>Адреса</span>
+        </div>
+        <details id="shift-menu" class="shift-menu">
+          <summary class="icon-button" aria-label="Меню смены">
+            <span class="icon-menu" aria-hidden="true"></span>
+          </summary>
+          <div class="menu-card">
+            <p class="menu-progress">
+              Доставлено коробок <strong id="box-progress"></strong>
+            </p>
+            <div class="menu-zoom">
+              <span>Масштаб карты</span>
+              <button type="button" id="zoom-out" aria-label="Отдалить">
+                −
+              </button>
+              <button type="button" id="zoom-in" aria-label="Приблизить">
+                +
+              </button>
+            </div>
+            <label class="road-toggle" hidden
+              ><input id="show-roads" type="checkbox"> Граф дорог</label
+            >
+            <button type="button" id="finish-shift" aria-haspopup="dialog">
+              Завершить смену
+            </button>
+          </div>
+        </details>
+      </header>
+
+      <div class="city-dock">
+        <button
+          type="button"
+          id="find-car"
+          class="icon-button"
+          aria-label="К машине"
+          title="К машине"
+          hidden
+        >
+          <span class="icon-target" aria-hidden="true"></span>
+        </button>
+        <section class="trip-panel" aria-label="Поездка" data-mode="loading">
+          <div class="trip-summary">
+            <div class="trip-heading">
+              <h2 id="trip-title" tabindex="-1" hidden>Маршрут</h2>
+              <button
+                type="button"
+                id="close-route"
+                class="icon-button"
+                aria-label="Закрыть маршрут"
+                hidden
+              >
+                ×
+              </button>
+            </div>
+            <div class="trip-details">
+              <div id="trip-duration" hidden>
+                <span>В пути</span><strong id="trip-minutes"></strong>
+              </div>
+              <output id="scene-status">Загружаем карту…</output>
+            </div>
+            <p id="stop-preview" hidden></p>
+          </div>
+          <span id="car-location" class="visually-hidden"></span>
           <section
             id="stop-panel"
             class="stop-panel"
@@ -79,43 +98,37 @@
             <p id="stop-details"></p>
             <div id="stop-commands" class="stop-commands"></div>
           </section>
-          <div class="stop-picker" hidden>
-            <label for="destination">Куда едем</label>
-            <select id="destination" aria-describedby="stop-preview">
-              <option value="" disabled>Выберите остановку</option>
-            </select>
-            <p id="stop-preview" hidden></p>
-          </div>
-          <div class="trip-actions">
-            <div class="trip-details">
-              <div class="car-position">
-                Машина · <strong id="car-location"></strong>
-              </div>
-              <div id="trip-duration" hidden>
-                <span>Время в пути</span>
-                <strong id="trip-minutes"></strong>
-              </div>
-              <output id="scene-status">Загружаем карту…</output>
-            </div>
-            <div class="trip-buttons">
-              <button type="button" id="depart" hidden>Поехать</button>
-              <button
-                type="button"
-                id="close-route"
-                aria-label="Закрыть маршрут"
-                hidden
-              >
-                Скрыть маршрут
-              </button>
-              <button type="button" id="stop-drive" hidden>Стоп</button>
-              <button type="button" id="skip-drive" hidden>
-                Пропустить поездку
-              </button>
-              <button type="button" id="retry" hidden>Повторить</button>
-            </div>
+          <div class="trip-buttons">
+            <button
+              type="button"
+              id="orders-toggle"
+              aria-haspopup="dialog"
+              aria-controls="order-dialog"
+              hidden
+            >
+              Куда едем?
+            </button>
+            <button type="button" id="depart" class="primary-button" hidden>
+              Поехать
+            </button>
+            <button
+              type="button"
+              id="skip-drive"
+              aria-label="Сразу к адресу, пропустить поездку"
+              hidden
+            >
+              Сразу к адресу
+            </button>
+            <button type="button" id="stop-drive" class="primary-button" hidden>
+              Стоп
+            </button>
+            <button type="button" id="retry" class="primary-button" hidden>
+              Повторить
+            </button>
           </div>
         </section>
       </div>
+
       <section
         id="shift-results"
         class="shift-results"
@@ -125,9 +138,40 @@
         <h2 id="result-title" tabindex="-1">Итоги смены</h2>
         <div id="result-summary"></div>
         <ul id="result-orders"></ul>
-        <button type="button" id="restart-shift">Повторить смену</button>
+        <button type="button" id="restart-shift" class="primary-button">
+          Повторить смену
+        </button>
       </section>
     </aside>
+
+    <dialog
+      id="order-dialog"
+      class="route-dialog"
+      aria-labelledby="order-title"
+    >
+      <header class="sheet-heading">
+        <h2 id="order-title">Куда едем?</h2>
+        <button
+          type="button"
+          id="close-orders"
+          class="icon-button"
+          aria-label="Закрыть список"
+          autofocus
+        >
+          ×
+        </button>
+      </header>
+      <div class="sheet-content">
+        <section aria-labelledby="supply-title">
+          <h3 id="supply-title">Забрать коробки</h3>
+          <div id="supply-list" class="supply-list"></div>
+        </section>
+        <section id="order-list" aria-label="Список заказов">
+          <h3>Доставить</h3>
+        </section>
+      </div>
+    </dialog>
+
     <dialog
       id="finish-dialog"
       class="shift-dialog"
@@ -138,11 +182,13 @@
       <p id="finish-description">
         В итогах будут видны все доставки, которые вы успели сделать.
       </p>
-      <div class="stop-commands">
+      <div class="confirm-buttons">
         <button type="button" id="cancel-finish" autofocus>
           Продолжить смену
         </button>
-        <button type="button" id="confirm-finish">Завершить</button>
+        <button type="button" id="confirm-finish" class="primary-button">
+          Завершить
+        </button>
       </div>
     </dialog>
     <script type="module" src="/src/main.ts"></script>

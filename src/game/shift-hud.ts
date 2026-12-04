@@ -73,7 +73,9 @@ export function createShiftHud(handlers: {
   const orderProgress = element("#order-progress");
   const boxProgress = element("#box-progress");
   const toggle = element<HTMLButtonElement>("#orders-toggle");
+  const chooser = element<HTMLDialogElement>("#order-dialog");
   const list = element("#order-list");
+  const supplies = element("#supply-list");
   const panel = element("#stop-panel");
   const title = element("#stop-title");
   const details = element("#stop-details");
@@ -88,16 +90,14 @@ export function createShiftHud(handlers: {
   closeTime.textContent = shortTime(shiftEnd);
   closeTime.dateTime = shortTime(shiftEnd);
 
-  function showOrders(visible: boolean) {
-    list.hidden = !visible;
-    toggle.setAttribute("aria-expanded", String(visible));
+  function closeOrders() {
+    if (chooser.open) chooser.close();
   }
 
-  toggle.addEventListener("click", () => showOrders(list.hidden === true));
-  list.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape") return;
-    showOrders(false);
-    toggle.focus();
+  toggle.addEventListener("click", () => chooser.showModal());
+  element("#close-orders").addEventListener("click", closeOrders);
+  chooser.addEventListener("click", (event) => {
+    if (event.target === chooser) closeOrders();
   });
   finish.addEventListener("click", () => dialog.showModal());
   element("#cancel-finish").addEventListener("click", () => dialog.close());
@@ -107,20 +107,32 @@ export function createShiftHud(handlers: {
   });
   element("#restart-shift").addEventListener("click", handlers.onRestart);
 
-  const cards = orders.map((order) => {
+  function addDestination(
+    group: HTMLElement,
+    id: CityStop["id"],
+    label: string,
+  ) {
     const card = document.createElement("button");
     card.type = "button";
+    card.className = "destination-card";
     const name = document.createElement("strong");
-    name.textContent = order.label;
+    name.textContent = label;
     const description = document.createElement("small");
     card.append(name, description);
-    list.append(card);
+    group.append(card);
     card.addEventListener("click", () => {
-      showOrders(false);
-      handlers.onSelect(order.id);
+      closeOrders();
+      handlers.onSelect(id);
     });
-    return { order, description };
-  });
+    return { card, description };
+  }
+
+  const depot = addDestination(supplies, "warehouse", "Склад X5");
+  const store = addDestination(supplies, "store", "Пятёрочка");
+  const cards = orders.map((order) => ({
+    order,
+    ...addDestination(list, order.id, order.label),
+  }));
 
   function render(shift: Shift, driving = false) {
     const counts = progress(shift);
@@ -130,18 +142,38 @@ export function createShiftHud(handlers: {
     });
     orderProgress.textContent = `${counts.addresses}/${orders.length}`;
     boxProgress.textContent = `${counts.boxes}/${totalBoxes}`;
-    for (const { order, description } of cards) {
+    depot.description.textContent = shift.warehouse
+      ? `Коробок в запасе: ${shift.warehouse}`
+      : "Запас исчерпан";
+    store.description.textContent = !shift.store
+      ? "Партия получена"
+      : shift.cargo
+        ? "Нужен пустой кузов"
+        : "Две коробки готовы";
+    depot.card.setAttribute(
+      "aria-current",
+      shift.at === "warehouse" ? "location" : "false",
+    );
+    store.card.setAttribute(
+      "aria-current",
+      shift.at === "store" ? "location" : "false",
+    );
+    for (const { order, card, description } of cards) {
       const count = shift.delivered[order.id];
       const status =
         count === order.boxes ? "Доставлено" : `${count} из ${order.boxes}`;
       const opens =
         order.opensAt === undefined ? "" : ` · с ${shortTime(order.opensAt)}`;
       description.textContent = `${order.landmark} · ${status}${opens}`;
+      card.setAttribute(
+        "aria-current",
+        shift.at === order.id ? "location" : "false",
+      );
     }
 
     const ended = Boolean(shift.endReason);
-    toggle.disabled = driving || ended;
-    if (toggle.disabled) showOrders(false);
+    toggle.hidden = driving || ended;
+    if (toggle.hidden) closeOrders();
     finish.hidden = ended;
     finish.disabled = driving;
     if (!ended) {
@@ -201,6 +233,13 @@ export function createShiftHud(handlers: {
       button.type = "button";
       button.textContent = `${action.label} · ${formatDuration(action.minutes)}`;
       button.disabled = Boolean(action.disabledReason);
+      if (
+        service.actions.length === 1 ||
+        action.id === bonus?.faster ||
+        (action.id === "deliver-two" && !action.disabledReason)
+      ) {
+        button.classList.add("primary-button");
+      }
       button.addEventListener("click", () => handlers.onAction(action.id));
       row.append(button);
       if (action.disabledReason) {
@@ -222,5 +261,5 @@ export function createShiftHud(handlers: {
     if (focus) title.focus({ preventScroll: true });
   }
 
-  return { render, showStop, showOrders };
+  return { render, showStop, closeOrders };
 }

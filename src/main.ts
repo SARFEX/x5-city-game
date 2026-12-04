@@ -1,7 +1,6 @@
 import Phaser from "phaser";
 import {
   type CityStop,
-  firstDestination,
   roadData,
   ruslanAlternateParking,
   stops,
@@ -47,13 +46,17 @@ interface Trip {
 const graph = createRoadGraph(roadData);
 const parent = element("#game");
 const header = element(".city-header");
-const controls = element(".city-controls");
+const findCar = element<HTMLButtonElement>("#find-car");
+const menu = element<HTMLDetailsElement>("#shift-menu");
+const menuToggle = element<HTMLElement>("#shift-menu summary");
+const finishDialog = element<HTMLDialogElement>("#finish-dialog");
+const tripPanel = element(".trip-panel");
+const tripTitle = element("#trip-title");
+const ordersButton = element<HTMLButtonElement>("#orders-toggle");
 const status = element<HTMLOutputElement>("#scene-status");
 const clock = element<HTMLTimeElement>("#city-time");
 const carLocation = element("#car-location");
-const stopPicker = element(".stop-picker");
 const previewDetails = element("#stop-preview");
-const destinationSelect = element<HTMLSelectElement>("#destination");
 const duration = element("#trip-duration");
 const tripMinutes = element("#trip-minutes");
 const depart = element<HTMLButtonElement>("#depart");
@@ -86,10 +89,6 @@ const ruslanStoreTimes =
           Infinity,
       }
     : undefined;
-
-for (const stop of stops) {
-  destinationSelect.add(new Option(stop.label, stop.id));
-}
 
 function planTrip(destination: CityStop): Trip | null {
   if (roadside?.trip.destination.id === destination.id) {
@@ -125,7 +124,26 @@ function planTrip(destination: CityStop): Trip | null {
   };
 }
 
+function showTripPanel(
+  mode: "idle" | "preview" | "driving" | "stop",
+  label = "",
+) {
+  tripPanel.dataset.mode = mode;
+  tripTitle.textContent = label;
+  tripTitle.hidden = !label || mode === "stop";
+  closeRoute.hidden = mode !== "preview";
+  depart.hidden = mode !== "preview";
+  stopDrive.hidden = mode !== "driving";
+  skip.hidden = mode !== "driving";
+  if (mode !== "preview") {
+    duration.hidden = true;
+    previewDetails.hidden = true;
+  }
+  if (mode !== "stop") hud.showStop(null);
+}
+
 function showCurrentStop(stop: CityStop, focus = false) {
+  showTripPanel("stop");
   const service = getStopActions(shift, ruslanStoreTimes);
   hud.showStop(
     stop,
@@ -139,46 +157,49 @@ function showCurrentStop(stop: CityStop, focus = false) {
 
 function selectStop(stop: CityStop, focus = false) {
   if (inProgress || shift.endReason) return;
-  hud.showOrders(false);
-  destinationSelect.value = stop.id;
-  const here = shift.at === stop.id;
-  const planned = here ? null : planTrip(stop);
+  menu.open = false;
+  hud.closeOrders();
+  if (shift.at === stop.id) {
+    preview = null;
+    scene.showRoute(null);
+    status.value = `Машина здесь · ${stop.label}`;
+    showCurrentStop(stop, focus);
+    return;
+  }
+
+  showTripPanel("preview", stop.label);
+  const planned = planTrip(stop);
   preview = planned?.route.segments.length ? planned : null;
   const canDepart = Boolean(preview && canTravel(shift, preview.route.minutes));
   scene.showRoute(preview?.route ?? null);
   depart.disabled = !canDepart;
-  closeRoute.hidden = !preview;
   duration.hidden = !preview;
   if (preview) tripMinutes.textContent = formatDuration(preview.route.minutes);
   previewDetails.textContent = planned
     ? stopPreview(shift, stop, planned.arrival)
     : "";
-  previewDetails.hidden = !previewDetails.textContent || shift.at === stop.id;
+  previewDetails.hidden = !previewDetails.textContent;
   status.value = preview
     ? canDepart
       ? `Прибытие в ${formatTime(preview.arrival)}`
       : `Прибытие в ${formatTime(preview.arrival)} · После закрытия смены`
-    : here
-      ? "Машина уже здесь. Выберите другую остановку."
-      : "До этой остановки нет проезда.";
-  if (here) showCurrentStop(stop, focus);
-  else {
-    hud.showStop(null);
-    if (focus) destinationSelect.focus({ preventScroll: true });
-  }
+    : "До этой остановки нет проезда.";
+  if (focus) tripTitle.focus({ preventScroll: true });
 }
 
 function closePreview() {
-  if (!preview) return;
+  if (tripPanel.dataset.mode !== "preview") return;
   preview = null;
-  destinationSelect.value = "";
   scene.showRoute(null);
-  duration.hidden = true;
-  previewDetails.hidden = true;
-  closeRoute.hidden = true;
-  depart.disabled = true;
-  status.value = "Выберите остановку.";
-  destinationSelect.focus({ preventScroll: true });
+  const stop = shift.at && cityStops.get(shift.at);
+  if (stop) {
+    status.value = `Машина здесь · ${stop.label}`;
+    showCurrentStop(stop, true);
+    return;
+  }
+  showTripPanel("idle", carLocation.textContent ?? "");
+  status.value = "";
+  ordersButton.focus({ preventScroll: true });
 }
 
 function updateClock(value: number) {
@@ -192,23 +213,17 @@ function updateClock(value: number) {
 function renderShift() {
   updateClock(shift.minute);
   hud.render(shift, Boolean(inProgress));
-  stopPicker.hidden = Boolean(shift.endReason);
+  tripPanel.hidden = Boolean(shift.endReason);
+  findCar.hidden = Boolean(shift.endReason);
   if (!shift.endReason) return;
+  menu.open = false;
   preview = null;
-  duration.hidden = true;
-  depart.hidden = true;
-  closeRoute.hidden = true;
   hud.showStop(null);
   scene.showRoute(null);
 }
 
 function finishTrip() {
   inProgress = null;
-  destinationSelect.disabled = false;
-  stopDrive.hidden = true;
-  skip.hidden = true;
-  depart.hidden = false;
-  depart.disabled = true;
   scene.showRoute(null);
   renderShift();
 }
@@ -219,7 +234,6 @@ function arrive(trip: Trip) {
   roadside = null;
   shift = arriveAtStop(shift, trip.destination.id, trip.arrival);
   carLocation.textContent = trip.destination.label;
-  previewDetails.hidden = true;
   status.value = `Прибыли · ${trip.destination.label}`;
   finishTrip();
   if (!shift.endReason) showCurrentStop(trip.destination, true);
@@ -234,11 +248,13 @@ function stopOnRoad(trip: Trip, stop: DriveStop) {
   );
   parking = graph.parkingAt(trip.graphRoute, graphOffset);
   roadside = { trip, stop, graphOffset };
-  destinationSelect.value = "";
   carLocation.textContent = "На дороге";
   status.value = `Остановились · В пути ${formatDuration(stop.spentMinutes)}`;
   finishTrip();
-  if (!shift.endReason) destinationSelect.focus({ preventScroll: true });
+  if (!shift.endReason) {
+    showTripPanel("idle", "На дороге");
+    ordersButton.focus({ preventScroll: true });
+  }
 }
 
 function takeStopAction(action: ActionId) {
@@ -273,9 +289,10 @@ const hud = createShiftHud({
     roadside = null;
     scene.placeCar(graph.pointAt(parking));
     carLocation.textContent = warehouse.label;
-    depart.hidden = false;
+    status.value = "";
+    showTripPanel("idle", warehouse.label);
     renderShift();
-    selectStop(firstDestination, true);
+    ordersButton.focus({ preventScroll: true });
   },
 });
 
@@ -285,12 +302,11 @@ const scene = new CityScene({
   onSelect: selectStop,
   onReady: () => {
     carLocation.textContent = warehouse.label;
+    status.value = "";
     header.hidden = false;
-    controls.hidden = false;
-    depart.hidden = false;
+    showTripPanel("idle", warehouse.label);
     renderShift();
     scene.setRoadsVisible(roads.checked);
-    selectStop(firstDestination);
   },
   onLoadError: () => {
     status.value = "Не удалось загрузить карту. Попробуйте ещё раз.";
@@ -303,15 +319,30 @@ roadToggle.hidden = !import.meta.env.DEV && !roads.checked;
 roads.addEventListener("change", () => scene.setRoadsVisible(roads.checked));
 element("#zoom-in").addEventListener("click", () => scene.zoomBy(1.25));
 element("#zoom-out").addEventListener("click", () => scene.zoomBy(0.8));
-element("#find-car").addEventListener("click", () => scene.focusCar());
+findCar.addEventListener("click", () => scene.focusCar());
 retry.addEventListener("click", () => location.reload());
 
-destinationSelect.addEventListener("change", () => {
-  const stop = cityStops.get(destinationSelect.value);
-  if (stop) selectStop(stop);
+document.addEventListener("pointerdown", (event) => {
+  if (
+    event.target instanceof Node &&
+    menu.open &&
+    !menu.contains(event.target) &&
+    !finishDialog.open
+  ) {
+    menu.open = false;
+  }
+});
+ordersButton.addEventListener("click", () => {
+  menu.open = false;
+});
+menu.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && menu.open) {
+    menu.open = false;
+    menuToggle.focus();
+  }
 });
 closeRoute.addEventListener("click", closePreview);
-element(".trip-panel").addEventListener("keydown", (event) => {
+tripPanel.addEventListener("keydown", (event) => {
   if (event.key === "Escape") closePreview();
 });
 
@@ -323,16 +354,9 @@ depart.addEventListener("click", () => {
   shift = next;
   preview = null;
   inProgress = trip;
+  showTripPanel("driving", trip.destination.label);
   renderShift();
-  hud.showStop(null);
-  previewDetails.hidden = true;
-  destinationSelect.disabled = true;
-  duration.hidden = true;
-  depart.hidden = true;
-  closeRoute.hidden = true;
-  stopDrive.hidden = false;
   stopDrive.disabled = false;
-  skip.hidden = false;
   skip.disabled = false;
   carLocation.textContent = "В пути";
   status.value = `В пути · ${trip.destination.label} · ${formatTime(trip.arrival)}`;
