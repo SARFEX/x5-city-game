@@ -204,21 +204,23 @@
           <span class="icon-close" aria-hidden="true"></span>
         </button>
       </header>
-      <img
-        class="warehouse-scene"
-        src="/src/assets/warehouse/loading-yard.webp"
-        alt=""
-        decoding="async"
-        fetchpriority="low"
-      >
       <div class="warehouse-board">
+        <img
+          class="warehouse-scene"
+          src="/src/assets/warehouse/loading-scene.webp"
+          alt=""
+          decoding="async"
+          fetchpriority="low"
+        >
         <section
           class="warehouse-zone"
           data-warehouse-zone="warehouse"
           aria-labelledby="warehouse-stock-title"
         >
-          <h3 id="warehouse-stock-title">Склад</h3>
-          <span id="warehouse-stock-count" class="warehouse-count"></span>
+          <div class="warehouse-zone-label">
+            <h3 id="warehouse-stock-title">Полка</h3>
+            <span id="warehouse-stock-count" class="warehouse-count"></span>
+          </div>
           <div class="warehouse-slots" aria-hidden="true">
             <div class="warehouse-slot" data-warehouse-slot>
               <span class="warehouse-box"></span>
@@ -240,31 +242,15 @@
             </div>
           </div>
         </section>
-        <div class="warehouse-arrows">
-          <button
-            type="button"
-            id="warehouse-load"
-            class="icon-button primary-button"
-            aria-label="Переложить коробку в багажник"
-          >
-            <span class="warehouse-arrow" aria-hidden="true"></span>
-          </button>
-          <button
-            type="button"
-            id="warehouse-unload"
-            class="icon-button"
-            aria-label="Вернуть коробку на склад"
-          >
-            <span class="warehouse-arrow" aria-hidden="true"></span>
-          </button>
-        </div>
         <section
           class="warehouse-zone"
           data-warehouse-zone="cargo"
           aria-labelledby="warehouse-cargo-title"
         >
-          <h3 id="warehouse-cargo-title">Багажник</h3>
-          <span id="warehouse-cargo-count" class="warehouse-count"></span>
+          <div class="warehouse-zone-label">
+            <h3 id="warehouse-cargo-title">Багажник</h3>
+            <span id="warehouse-cargo-count" class="warehouse-count"></span>
+          </div>
           <div class="warehouse-slots" aria-hidden="true">
             <div class="warehouse-slot" data-warehouse-slot>
               <span class="warehouse-box"></span>
@@ -275,9 +261,32 @@
           </div>
         </section>
       </div>
-      <p id="warehouse-hint">Перетащите коробку или нажмите стрелку.</p>
-      <p id="warehouse-transfer-cost"></p>
-      <p id="warehouse-status" role="status" aria-atomic="true"></p>
+      <div class="warehouse-footer">
+        <div class="warehouse-arrows">
+          <button
+            type="button"
+            id="warehouse-unload"
+            aria-label="Вернуть коробку на склад"
+          >
+            <span class="warehouse-arrow" aria-hidden="true"></span>
+            На полку
+          </button>
+          <button
+            type="button"
+            id="warehouse-load"
+            class="primary-button"
+            aria-label="Переложить коробку в багажник"
+          >
+            В багажник
+            <span class="warehouse-arrow" aria-hidden="true"></span>
+          </button>
+        </div>
+        <p id="warehouse-hint" class="visually-hidden">
+          Перетащите коробку или воспользуйтесь кнопками переноса.
+        </p>
+        <p id="warehouse-transfer-cost"></p>
+        <p id="warehouse-status" role="status" aria-atomic="true"></p>
+      </div>
     </dialog>
 
     <dialog
