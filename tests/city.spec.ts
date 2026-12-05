@@ -1,7 +1,8 @@
-import { expect, type Locator, test } from "@playwright/test";
+import { devices, expect, type Locator, test } from "@playwright/test";
 import { chooseStop } from "./city-controls";
 
 const durationText = /^(?:меньше )?\d+ мин$/;
+const arrivalTimeout = 40_000;
 
 async function previewArrival(status: Locator): Promise<string> {
   const eta = status.page().locator("#depart-eta");
@@ -18,6 +19,7 @@ function readDriveProgress(progress: Locator): Promise<number> {
 test("превью и полная поездка используют одно время прибытия", async ({
   page,
 }) => {
+  test.slow();
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   page.on("console", (message) => {
@@ -66,7 +68,9 @@ test("превью и полная поездка используют одно 
   await expect(page.locator("#skip-drive")).toHaveCount(0);
   await expect(time).not.toHaveText("15:40");
   await expect(time).not.toHaveAttribute("datetime", eta);
-  await expect(status).toHaveText("Прибыли · Павел Ильич", { timeout: 25_000 });
+  await expect(status).toHaveText("Прибыли · Павел Ильич", {
+    timeout: arrivalTimeout,
+  });
   await expect(time).toHaveAttribute("datetime", eta);
   await expect(progress).toBeHidden();
   await expect(page.getByRole("button", { name: "Поехать" })).toBeHidden();
@@ -74,6 +78,7 @@ test("превью и полная поездка используют одно 
 });
 
 test("после фоновой паузы поездка завершается один раз", async ({ page }) => {
+  test.slow();
   await page.goto("/");
   await chooseStop(page, "pavel");
   const time = page.locator("#city-time");
@@ -87,7 +92,9 @@ test("после фоновой паузы поездка завершается
   const lifecycle = await page.context().newCDPSession(page);
   await lifecycle.send("Page.setWebLifecycleState", { state: "frozen" });
   await lifecycle.send("Page.setWebLifecycleState", { state: "active" });
-  await expect(status).toHaveText("Прибыли · Павел Ильич", { timeout: 25_000 });
+  await expect(status).toHaveText("Прибыли · Павел Ильич", {
+    timeout: arrivalTimeout,
+  });
   await expect(time).toHaveAttribute("datetime", eta);
   await expect(page.locator("#car-location")).toHaveText("Павел Ильич");
   await expect(page.locator("#drive-progress")).toBeHidden();
@@ -98,20 +105,67 @@ test("после фоновой паузы поездка завершается
   await expect(time).toHaveAttribute("datetime", eta);
 });
 
-test("уменьшенное движение завершает тот же проезд", async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/");
-  await chooseStop(page, "pavel");
-  const eta = await previewArrival(page.getByRole("status"));
-  await page.getByRole("button", { name: "Поехать" }).click();
-  await expect(page.getByRole("status")).toHaveText("Прибыли · Павел Ильич");
-  await expect(page.locator("#city-time")).toHaveAttribute("datetime", eta);
-  await expect(page.locator("#drive-progress")).toBeHidden();
+test.describe("iPhone с уменьшенным движением", () => {
+  const { viewport, userAgent, isMobile, hasTouch } = devices["iPhone 13"];
+  test.use({
+    viewport,
+    userAgent,
+    isMobile,
+    hasTouch,
+    deviceScaleFactor: 1,
+    reducedMotion: "reduce",
+  });
+
+  test("трафик едет, а фургон проходит маршрут с прогрессом", async ({
+    page,
+  }) => {
+    test.slow();
+    await page.goto("/");
+    const time = page.locator("#city-time");
+    const status = page.locator("#scene-status");
+    await expect(time).toHaveText("15:40");
+    const canvas = page.locator("#game canvas");
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+      await new Promise<void>((ready) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => ready()));
+      });
+    });
+    // At the warehouse the van and camera are idle. Only traffic changes the map.
+    const parked = await canvas.screenshot({ animations: "disabled" });
+    await expect
+      .poll(async () =>
+        (await canvas.screenshot({ animations: "disabled" })).equals(parked),
+      )
+      .toBe(false);
+    await expect(time).toHaveText("15:40");
+
+    await chooseStop(page, "store");
+    const eta = await previewArrival(status);
+    const progress = page.locator("#drive-progress");
+    const depart = page.getByRole("button", { name: "Поехать" });
+    const stop = page.getByRole("button", { name: "Стоп", exact: true });
+    await depart.tap();
+    await expect(progress).toBeVisible();
+    await expect.poll(() => readDriveProgress(progress)).toBeGreaterThan(0);
+    await stop.tap();
+    await expect(status).toHaveText(/^Остановились ·/);
+    await expect(time).not.toHaveAttribute("datetime", eta);
+    await chooseStop(page, "store");
+    expect(await previewArrival(status)).toBe(eta);
+    await depart.tap();
+    await expect(status).toHaveText("Прибыли · Пятёрочка", {
+      timeout: arrivalTimeout,
+    });
+    await expect(time).toHaveAttribute("datetime", eta);
+    await expect(progress).toBeHidden();
+  });
 });
 
 test("Стоп фиксирует частичное время и позволяет поехать с дороги к другой цели", async ({
   page,
 }) => {
+  test.slow();
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
 
@@ -145,9 +199,10 @@ test("Стоп фиксирует частичное время и позвол�
   const eta = await previewArrival(status);
   await page.getByRole("button", { name: "К машине" }).tap();
   expect(await time.getAttribute("datetime")).toBe(stoppedAt);
-  await page.emulateMedia({ reducedMotion: "reduce" });
   await depart.tap();
-  await expect(status).toHaveText("Прибыли · Склад X5");
+  await expect(status).toHaveText("Прибыли · Склад X5", {
+    timeout: arrivalTimeout,
+  });
   await expect(page.locator("#warehouse-dialog")).toBeVisible();
   await expect(time).toHaveAttribute("datetime", eta);
   expect(errors).toEqual([]);
@@ -156,6 +211,7 @@ test("Стоп фиксирует частичное время и позвол�
 test("повторные остановки и осмотр другого маршрута сохраняют исходное ETA", async ({
   page,
 }) => {
+  test.slow();
   await page.goto("/");
   await chooseStop(page, "pavel");
   const status = page.getByRole("status");
@@ -185,9 +241,10 @@ test("повторные остановки и осмотр другого ма�
     await chooseStop(page, "pavel");
     expect(await previewArrival(status)).toBe(originalEta);
   }
-  await page.emulateMedia({ reducedMotion: "reduce" });
   await depart.tap();
-  await expect(status).toHaveText("Прибыли · Павел Ильич");
+  await expect(status).toHaveText("Прибыли · Павел Ильич", {
+    timeout: arrivalTimeout,
+  });
   await expect(time).toHaveAttribute("datetime", originalEta);
 });
 

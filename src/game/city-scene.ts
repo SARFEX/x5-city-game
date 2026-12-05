@@ -320,14 +320,13 @@ export class CityScene extends Phaser.Scene {
   update(_time: number, delta: number) {
     if (!this.car) return;
     const seconds = delta / 1000;
-    if (this.traffic && !this.reduceMotion.matches) {
+    if (this.traffic) {
       const elapsed = Math.min(seconds, 0.1);
       const steps = Math.max(1, Math.ceil(elapsed / trafficStep));
       for (let i = 0; i < steps; i++)
         this.updateVehicles(elapsed / steps, this.traffic);
       this.renderTraffic();
     } else {
-      if (this.trafficImages.size) this.clearTraffic();
       this.updateVehicles(seconds, null);
     }
     this.updateCamera(delta);
@@ -403,7 +402,9 @@ export class CityScene extends Phaser.Scene {
       braking: null,
     };
     const line = this.routeLine;
-    if (line.alpha > 0) {
+    if (this.reduceMotion.matches) {
+      this.showRoute(null);
+    } else if (line.alpha > 0) {
       this.tweens.add({
         targets: line,
         alpha: 0,
@@ -421,14 +422,6 @@ export class CityScene extends Phaser.Scene {
     if (!trip || trip.braking) return false;
     trip.braking = { elapsed: 0, pace: trip.pace };
     return true;
-  }
-
-  finishDrive() {
-    const trip = this.trip;
-    if (trip && !trip.braking) {
-      this.clearTraffic();
-      this.arrive(trip);
-    }
   }
 
   zoomBy(factor: number) {
@@ -450,7 +443,7 @@ export class CityScene extends Phaser.Scene {
 
   restartTraffic() {
     this.clearTraffic();
-    if (!this.traffic || this.reduceMotion.matches) return;
+    if (!this.traffic) return;
     const pose = { position: this.position, angle: this.heading };
     for (let time = 0; time < trafficWarmupSeconds; time += trafficStep) {
       this.traffic.step(trafficStep, pose, pose);

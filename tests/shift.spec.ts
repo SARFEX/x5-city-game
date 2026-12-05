@@ -10,7 +10,8 @@ import { chooseStop } from "./city-controls";
 
 const handOff = /^Передать коробку ·/;
 
-test.use({ reducedMotion: "reduce" });
+// Whole shifts include several animated trips through city traffic.
+test.describe.configure({ timeout: 300_000 });
 
 async function travel(page: Page, destination: StopId) {
   await chooseStop(page, destination);
@@ -20,8 +21,8 @@ async function travel(page: Page, destination: StopId) {
   expect(eta).toMatch(/^\d{2}:\d{2}:\d{2}$/);
   await expect(status).toHaveText(`Прибытие в ${eta.slice(0, 5)}`);
   await page.getByRole("button", { name: "Поехать" }).click();
+  await expect(status).toHaveText(/^Прибыли ·/, { timeout: 60_000 });
   await expect(page.locator("#city-time")).toHaveAttribute("datetime", eta);
-  await expect(status).toHaveText(/^Прибыли ·/);
 }
 
 async function action(page: Page, name: RegExp) {

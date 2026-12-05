@@ -424,9 +424,7 @@ depart.addEventListener("click", () => {
     onArrival: () => arrive(trip),
     onStop: (stop) => stopOnRoad(trip, stop),
   });
-  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    scene.finishDrive();
-  } else {
+  if (inProgress === trip) {
     stopDrive.focus({ preventScroll: true });
   }
 });
