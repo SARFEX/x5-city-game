@@ -1,17 +1,29 @@
 import type { DrivingRoute, DrivingSegment } from "../city/intersections";
 import type { Point } from "../city/navigation";
 
-interface MotionStep {
+interface MotionEdge {
   segmentIndex: number;
   endPointIndex: number;
   from: Point;
   to: Point;
-  start: number;
-  end: number;
+  length: number;
+  speedLimit: number;
   minutesBeforeSegment: number;
 }
 
+interface MotionStep extends MotionEdge {
+  start: number;
+  end: number;
+  entrySpeed: number;
+  exitSpeed: number;
+  peakSpeed: number;
+  accelerationTime: number;
+  cruiseEndTime: number;
+}
+
 export const brakingDuration = 0.2;
+const acceleration = 95;
+const deceleration = 135;
 
 export function brakingTravelTime(elapsed: number): number {
   const progress = Math.min(elapsed / brakingDuration, 1);
@@ -57,9 +69,28 @@ function segmentMinutes(segment: DrivingSegment): number {
 }
 
 function fractionAt(step: MotionStep, time: number): number {
-  return Math.max(
-    0,
-    Math.min(1, (time - step.start) / (step.end - step.start)),
+  const elapsed = time - step.start;
+  if (elapsed <= 0) return 0;
+  if (time >= step.end) return 1;
+
+  if (elapsed <= step.accelerationTime) {
+    return (
+      ((step.entrySpeed + (acceleration * elapsed) / 2) * elapsed) / step.length
+    );
+  }
+  const remaining = step.end - time;
+  if (elapsed >= step.cruiseEndTime) {
+    return (
+      1 -
+      ((step.exitSpeed + (deceleration * remaining) / 2) * remaining) /
+        step.length
+    );
+  }
+  const accelerated =
+    ((step.entrySpeed + step.peakSpeed) * step.accelerationTime) / 2;
+  return (
+    (accelerated + (elapsed - step.accelerationTime) * step.peakSpeed) /
+    step.length
   );
 }
 
@@ -75,56 +106,99 @@ function pointAt(step: MotionStep, fraction: number): Point {
 export function createMotion(
   segments: readonly DrivingSegment[],
   worldHeight?: number,
+  stopAtEnds = false,
 ) {
-  const steps: MotionStep[] = [];
-  let total = 0;
+  const edges: MotionEdge[] = [];
   let totalMinutes = 0;
 
   for (const [index, segment] of segments.entries()) {
     const points = segment.points;
-    const previousSegment = segments[index - 1];
-    const followingSegment = segments[index + 1];
-    const previous = previousSegment?.points.at(-2);
-    const following = followingSegment?.points[1];
-    const entryBend = previous ? bend(previous, points[0], points[1]) : 0;
-    const exitBend = following
-      ? bend(points[points.length - 2], points[points.length - 1], following)
-      : 0;
     const speed = travelSpeed(segment);
-    const entrySlowdown = previousSegment?.maneuver
-      ? speed / travelSpeed(previousSegment) - 1
-      : entryBend / Math.PI;
-    const exitSlowdown = followingSegment?.maneuver
-      ? speed / travelSpeed(followingSegment) - 1
-      : exitBend / Math.PI;
     for (let i = 1; i < points.length; i++) {
       const from = points[i - 1];
       const to = points[i];
       const length = Math.hypot(to.x - from.x, to.y - from.y);
       if (length === 0) continue;
-      const slowdown =
-        entrySlowdown * Math.max(0, 1 - (i - 1) / 4) +
-        exitSlowdown * Math.max(0, 1 - (points.length - 1 - i) / 4);
       const perspective = worldHeight
         ? perspectiveSpeed((from.y + to.y) / 2, worldHeight)
         : 1;
-      const duration = (length / (speed * perspective)) * (1 + slowdown);
-      const start = total;
-      total += duration;
-      steps.push({
+      edges.push({
         segmentIndex: index,
         endPointIndex: i,
         from,
         to,
-        start,
-        end: total,
+        length,
+        speedLimit: speed * perspective,
         minutesBeforeSegment: totalMinutes,
       });
     }
     totalMinutes += segmentMinutes(segment);
   }
 
-  if (steps.length === 0) return null;
+  if (edges.length === 0) return null;
+
+  const speeds = edges.map(({ from, speedLimit }, index) => {
+    if (index === 0) return stopAtEnds ? 0 : speedLimit;
+    const previous = edges[index - 1];
+    const angle = bend(previous.from, from, edges[index].to);
+    const slowdown = Math.max(0, angle - Math.PI / 12) / Math.PI;
+    return Math.min(previous.speedLimit, speedLimit) / (1 + slowdown);
+  });
+  speeds.push(stopAtEnds ? 0 : edges[edges.length - 1].speedLimit);
+
+  // Share each edge boundary speed and limit how quickly it can change over distance.
+  for (const [index, { length }] of edges.entries()) {
+    speeds[index + 1] = Math.min(
+      speeds[index + 1],
+      Math.sqrt(speeds[index] ** 2 + 2 * acceleration * length),
+    );
+  }
+  for (let index = edges.length - 1; index >= 0; index--) {
+    speeds[index] = Math.min(
+      speeds[index],
+      Math.sqrt(
+        speeds[index + 1] ** 2 + 2 * deceleration * edges[index].length,
+      ),
+    );
+  }
+
+  let total = 0;
+  const steps: MotionStep[] = edges.map((edge, index) => {
+    const { length, speedLimit } = edge;
+    const entrySpeed = speeds[index];
+    const exitSpeed = speeds[index + 1];
+    // On a short edge the acceleration and deceleration ramps meet before cruise.
+    const reachablePeak = Math.sqrt(
+      (2 * acceleration * deceleration * length +
+        deceleration * entrySpeed ** 2 +
+        acceleration * exitSpeed ** 2) /
+        (acceleration + deceleration),
+    );
+    const peakSpeed = Math.max(
+      entrySpeed,
+      exitSpeed,
+      Math.min(speedLimit, reachablePeak),
+    );
+    const accelerationTime = (peakSpeed - entrySpeed) / acceleration;
+    const decelerationTime = (peakSpeed - exitSpeed) / deceleration;
+    const accelerated = ((entrySpeed + peakSpeed) * accelerationTime) / 2;
+    const decelerated = ((exitSpeed + peakSpeed) * decelerationTime) / 2;
+    const cruiseTime =
+      Math.max(0, length - accelerated - decelerated) / peakSpeed;
+    const cruiseEndTime = accelerationTime + cruiseTime;
+    const start = total;
+    total += cruiseEndTime + decelerationTime;
+    return {
+      ...edge,
+      start,
+      end: total,
+      entrySpeed,
+      exitSpeed,
+      peakSpeed,
+      accelerationTime,
+      cruiseEndTime,
+    };
+  });
 
   function stepAt(time: number): MotionStep {
     let start = 0;

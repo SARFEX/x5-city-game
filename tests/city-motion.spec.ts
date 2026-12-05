@@ -7,23 +7,45 @@ import {
   nearestCarFrame,
 } from "../src/game/city-motion";
 
+type Motion = NonNullable<ReturnType<typeof createMotion>>;
+
+function elapsedAtMinutes(motion: Motion, minutes: number): number {
+  let low = 0;
+  let high = motion.duration;
+  for (let i = 0; i < 50; i++) {
+    const time = (low + high) / 2;
+    if (motion.minutesAt(time) < minutes) low = time;
+    else high = time;
+  }
+  return high;
+}
+
 test("замедляет машину у стыка, плавно меняет ракурс и соблюдает координаты остановки", () => {
   const start = { x: 0, y: 0 };
   const corner = { x: 40, y: 0 };
   const end = { x: 40, y: 40 };
   const segments: DrivingSegment[] = [
-    { kind: "local", points: [start, { x: 36, y: 0 }, corner] },
-    { kind: "local", points: [corner, { x: 40, y: 4 }, end] },
+    {
+      kind: "local",
+      points: [start, { x: 36, y: 0 }, corner],
+      minutesAtPoints: [0, 0.9, 1],
+    },
+    {
+      kind: "local",
+      points: [corner, { x: 40, y: 4 }, end],
+      minutesAtPoints: [0, 0.1, 1],
+    },
   ];
   const motion = createMotion(segments);
   if (!motion) throw new Error("У маршрута нет траектории");
 
   expect(motion.duration).toBeGreaterThan(80 / 55);
   expect(motion.poseAt(0)).toEqual({ position: start, angle: 0 });
-  const turn = motion.poseAt(motion.duration / 2);
+  const turn = motion.poseAt(elapsedAtMinutes(motion, 1));
   expect(turn.position.x).toBeCloseTo(corner.x);
   expect(turn.position.y).toBeCloseTo(corner.y);
-  expect(turn.angle).toBeCloseTo(45);
+  expect(turn.angle).toBeGreaterThan(42);
+  expect(turn.angle).toBeLessThan(48);
   expect(motion.poseAt(motion.duration)).toEqual({ position: end, angle: 90 });
 });
 
@@ -44,16 +66,23 @@ test("во дворе машина едет медленнее и учитыва
   const motion = createMotion(segments);
   if (!motion) throw new Error("У маршрута нет траектории");
 
-  expect(motion.duration).toBe(3);
+  expect(motion.duration).toBeGreaterThan(3);
   expect(motion.poseAt(0.5).position.x).toBe(55);
-  expect(motion.poseAt(1.5).position.x - junction.x).toBe(27.5);
+  const junctionTime = elapsedAtMinutes(motion, 2);
+  expect(motion.poseAt(junctionTime + 0.5).position.x - junction.x).toBeCloseTo(
+    27.5,
+  );
   expect(motion.minutesAt(0)).toBe(0);
   expect(motion.minutesAt(0.5)).toBe(1);
-  expect(motion.minutesAt(1)).toBe(2);
-  expect(motion.minutesAt(2)).toBe(4.5);
-  expect(motion.minutesAt(3)).toBe(7);
-  expect(motion.remainingAt(1).segments[0]).toBe(segments[1]);
-  expect(motion.remainingAt(3)).toEqual({ minutes: 0, segments: [] });
+  expect(motion.minutesAt(junctionTime + 1)).toBeCloseTo(4.5);
+  expect(motion.minutesAt(motion.duration)).toBe(7);
+  expect(motion.remainingAt(junctionTime + 0.01).segments[0].kind).toBe(
+    "local",
+  );
+  expect(motion.remainingAt(motion.duration)).toEqual({
+    minutes: 0,
+    segments: [],
+  });
 
   const almostArrived = motion.duration - 1e-10;
   const remaining = motion.remainingAt(almostArrived);
@@ -61,6 +90,59 @@ test("во дворе машина едет медленнее и учитыва
   expect(motion.minutesAt(almostArrived) + remaining.minutes).toBeCloseTo(7);
   expect(remaining.segments[0].points[0]).toEqual(
     motion.poseAt(almostArrived).position,
+  );
+});
+
+test("разгоняется постепенно при выезде на магистраль независимо от длины отсечек", () => {
+  const local: DrivingSegment = {
+    kind: "local",
+    points: [
+      { x: 0, y: 0 },
+      { x: 150, y: 0 },
+    ],
+    minutesAtPoints: [0, 2],
+  };
+  const arterial: DrivingSegment = {
+    kind: "arterial",
+    points: [150, 151, 158, 310, 450].map((x) => ({ x, y: 0 })),
+    minutesAtPoints: [0, 0.03, 0.25, 4, 8],
+  };
+  const motion = createMotion([local, arterial], undefined, true);
+  if (!motion) throw new Error("У маршрута нет траектории");
+
+  const speedAt = (time: number) =>
+    (motion.poseAt(time + 0.001).position.x - motion.poseAt(time).position.x) /
+    0.001;
+  expect(speedAt(0)).toBeLessThan(1);
+  expect(speedAt(0.2)).toBeGreaterThan(15);
+  expect(speedAt(1)).toBeCloseTo(55, 1);
+  const junction = elapsedAtMinutes(motion, 2);
+  expect(speedAt(junction - 0.001)).toBeCloseTo(speedAt(junction), 0);
+  expect(speedAt(junction + 0.2)).toBeGreaterThan(70);
+  expect(speedAt(junction + 0.2)).toBeLessThan(80);
+  expect(speedAt(junction + 0.7)).toBeCloseTo(110, 1);
+  expect(speedAt(motion.duration - 0.001)).toBeLessThan(1);
+  expect(motion.minutesAt(motion.duration)).toBe(10);
+
+  const singleEdge = createMotion([arterial], undefined, true);
+  const contiguous = createMotion(
+    [
+      {
+        ...arterial,
+        points: [
+          arterial.points[0],
+          arterial.points[arterial.points.length - 1],
+        ],
+        minutesAtPoints: [0, 8],
+      },
+    ],
+    undefined,
+    true,
+  );
+  expect(singleEdge?.duration).toBeCloseTo(contiguous?.duration ?? 0, 8);
+  expect(singleEdge?.poseAt(0.4).position.x).toBeCloseTo(
+    contiguous?.poseAt(0.4).position.x ?? 0,
+    8,
   );
 });
 
@@ -89,7 +171,7 @@ test("повторная остановка на повороте сохраня
   const motion = createMotion(segments);
   if (!motion) throw new Error("У маршрута нет траектории");
 
-  const stop = 2.5;
+  const stop = elapsedAtMinutes(motion, 4.5);
   const spent = motion.minutesAt(stop);
   const remaining = motion.remainingAt(stop);
   const stoppedPosition = motion.poseAt(stop).position;
@@ -103,16 +185,17 @@ test("повторная остановка на повороте сохраня
   expect(remaining.segments[0].minutesAtPoints?.[1]).toBeCloseTo(0.5);
   expect(remaining.segments[0].minutesAtPoints?.[2]).toBeCloseTo(2.5);
   expect(remaining.segments[1]).toBe(segments[2]);
-  expect(motion.remainingAt(3).segments[0].points).toEqual([turn, exit]);
 
-  const resumed = createMotion(remaining.segments);
+  const resumed = createMotion(remaining.segments, undefined, true);
   if (!resumed) throw new Error("У остатка маршрута нет траектории");
 
   expect(resumed.poseAt(0).position).toEqual(stoppedPosition);
-  expect(resumed.minutesAt(1)).toBeCloseTo(1.5);
-  const finalLeg = resumed.remainingAt(1);
-  expect(finalLeg.segments[0].points[0]).toEqual(resumed.poseAt(1).position);
-  expect(spent + resumed.minutesAt(1) + finalLeg.minutes).toBeCloseTo(9);
+  const nextStop = elapsedAtMinutes(resumed, 1.5);
+  const finalLeg = resumed.remainingAt(nextStop);
+  expect(finalLeg.segments[0].points[0]).toEqual(
+    resumed.poseAt(nextStop).position,
+  );
+  expect(spent + resumed.minutesAt(nextStop) + finalLeg.minutes).toBeCloseTo(9);
 });
 
 test("дальние машины визуально едут медленнее с тем же игровым временем", () => {

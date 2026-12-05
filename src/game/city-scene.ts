@@ -49,13 +49,19 @@ interface Drive {
   callbacks: DriveCallbacks;
   minutes: number;
   elapsed: number;
-  brakingElapsed: number | null;
+  pace: number;
+  braking: { elapsed: number; pace: number } | null;
 }
 
 interface CanvasPointer {
   origin: Point;
   point: Point;
   dragged: boolean;
+}
+
+interface ZoomFocus {
+  world: Point;
+  viewport: Point;
 }
 
 const mapKey = "city-map";
@@ -67,10 +73,13 @@ const trafficAtlases = trafficCarUrls.map((url, index) => ({
   url,
 }));
 const routeFadeDuration = 220;
+const locatorDuration = 1250;
+const locatorFadeDuration = 250;
 const stopHitRadius = 28;
 const trafficStep = 1 / 60;
 const trafficWarmupSeconds = 8;
 const playerLookahead = 0.26;
+const trafficRestartSeconds = 0.45;
 
 function stroke(
   graphics: Phaser.GameObjects.Graphics,
@@ -119,6 +128,7 @@ function drawStopMarker(graphics: Phaser.GameObjects.Graphics, stop: CityStop) {
 export class CityScene extends Phaser.Scene {
   private car!: Phaser.GameObjects.Image;
   private locator!: Phaser.GameObjects.Graphics;
+  private locatorUntil: number | null = null;
   private roadLines!: Phaser.GameObjects.Graphics;
   private routeLine!: Phaser.GameObjects.Graphics;
   private stopMarkers: Phaser.GameObjects.Graphics[] = [];
@@ -135,6 +145,7 @@ export class CityScene extends Phaser.Scene {
   );
   private cameraTarget: { center: Point; zoom: number };
   private followCenter: Point;
+  private zoomFocus: ZoomFocus | null = null;
 
   constructor(private readonly options: CitySceneOptions) {
     super("city");
@@ -293,8 +304,9 @@ export class CityScene extends Phaser.Scene {
 
   drive(route: DrivingRoute, callbacks: DriveCallbacks) {
     if (this.trip) return;
-    const motion = createMotion(route.segments, world.height);
+    const motion = createMotion(route.segments, world.height, true);
     if (!motion) {
+      this.locatorUntil = null;
       callbacks.onTime(route.minutes);
       callbacks.onArrival();
       return;
@@ -304,7 +316,8 @@ export class CityScene extends Phaser.Scene {
       callbacks,
       minutes: route.minutes,
       elapsed: 0,
-      brakingElapsed: null,
+      pace: 1,
+      braking: null,
     };
     const line = this.routeLine;
     if (line.alpha > 0) {
@@ -322,14 +335,14 @@ export class CityScene extends Phaser.Scene {
 
   stopDrive(): boolean {
     const trip = this.trip;
-    if (!trip || trip.brakingElapsed !== null) return false;
-    trip.brakingElapsed = 0;
+    if (!trip || trip.braking) return false;
+    trip.braking = { elapsed: 0, pace: trip.pace };
     return true;
   }
 
   finishDrive() {
     const trip = this.trip;
-    if (trip && trip.brakingElapsed === null) {
+    if (trip && !trip.braking) {
       this.clearTraffic();
       this.arrive(trip);
     }
@@ -342,11 +355,14 @@ export class CityScene extends Phaser.Scene {
 
   focusCar() {
     this.followsCar = true;
+    this.zoomFocus = null;
+    this.locatorUntil = performance.now() + locatorDuration;
   }
 
   placeCar(position: Point, angle = 0) {
     this.moveCar(position, angle);
     this.focusCar();
+    this.locatorUntil = null;
   }
 
   restartTraffic() {
@@ -370,25 +386,31 @@ export class CityScene extends Phaser.Scene {
       traffic?.step(delta, from, from);
       return;
     }
-    const { motion, callbacks } = trip;
-    let advance = delta;
-    if (trip.brakingElapsed !== null) {
-      const before = brakingTravelTime(trip.brakingElapsed);
-      trip.brakingElapsed += delta;
-      advance = brakingTravelTime(trip.brakingElapsed) - before;
+    const { motion, callbacks, braking, pace } = trip;
+    const rampTime = Math.min(delta, (1 - pace) * trafficRestartSeconds);
+    const nextPace = Math.min(1, pace + delta / trafficRestartSeconds);
+    // Integrate the recovery ramp so a frame that crosses cruise speed stays smooth.
+    let advance = rampTime * (pace + nextPace) * 0.5 + (delta - rampTime);
+    if (braking) {
+      const before = brakingTravelTime(braking.elapsed);
+      braking.elapsed += delta;
+      advance = (brakingTravelTime(braking.elapsed) - before) * braking.pace;
     }
     const nextElapsed = Math.min(trip.elapsed + advance, motion.duration);
     const nextPose =
       nextElapsed === trip.elapsed ? from : motion.poseAt(nextElapsed);
     const ahead =
-      traffic && trip.brakingElapsed === null
+      traffic && !braking
         ? motion.poseAt(
             Math.min(motion.duration, nextElapsed + playerLookahead),
           )
         : undefined;
     if (!traffic || traffic.step(delta, from, nextPose, ahead)) {
       trip.elapsed = nextElapsed;
+      trip.pace = nextPace;
       this.moveCar(nextPose.position, nextPose.angle);
+    } else {
+      trip.pace = 0;
     }
 
     if (trip.elapsed >= motion.duration) {
@@ -397,9 +419,11 @@ export class CityScene extends Phaser.Scene {
     }
 
     const spentMinutes = motion.minutesAt(trip.elapsed);
-    const stopped =
-      trip.brakingElapsed !== null && trip.brakingElapsed >= brakingDuration;
-    if (stopped) this.trip = null;
+    const stopped = braking && braking.elapsed >= brakingDuration;
+    if (stopped) {
+      this.trip = null;
+      this.locatorUntil = null;
+    }
     callbacks.onTime(spentMinutes);
     if (stopped) {
       callbacks.onStop({
@@ -414,6 +438,7 @@ export class CityScene extends Phaser.Scene {
     const { position, angle } = trip.motion.poseAt(trip.motion.duration);
     this.moveCar(position, angle);
     this.trip = null;
+    this.locatorUntil = null;
     trip.callbacks.onTime(trip.minutes);
     trip.callbacks.onArrival();
   }
@@ -491,10 +516,19 @@ export class CityScene extends Phaser.Scene {
 
     this.locator.clear();
     if (screenX === screen.x && screenY === screen.y) {
+      const opacity =
+        this.locatorUntil === null
+          ? 1
+          : Phaser.Math.Clamp(
+              (this.locatorUntil - performance.now()) / locatorFadeDuration,
+              0,
+              1,
+            );
+      if (opacity === 0) return;
       const carRadius = 17 / camera.zoom;
-      this.locator.lineStyle(3 / camera.zoom, 0x213c30, 0.95);
+      this.locator.lineStyle(3 / camera.zoom, 0x213c30, 0.95 * opacity);
       this.locator.strokeCircle(this.position.x, this.position.y, carRadius);
-      this.locator.lineStyle(1.5 / camera.zoom, 0xd7ff85, 1);
+      this.locator.lineStyle(1.5 / camera.zoom, 0xd7ff85, opacity);
       this.locator.strokeCircle(this.position.x, this.position.y, carRadius);
       return;
     }
@@ -535,17 +569,13 @@ export class CityScene extends Phaser.Scene {
     const minimum = this.minimumZoom();
     const target = this.cameraTarget;
     target.zoom = Phaser.Math.Clamp(target.zoom, minimum, minimum * 4);
-    target.center = this.boundedCenter(
-      this.followsCar ? this.position : target.center,
-      target.zoom,
-    );
 
     const settlingMs = this.followsCar ? 110 : 40;
     const blend =
       immediate || this.reduceMotion.matches
         ? 1
         : -Math.expm1(-delta / settlingMs);
-    // Interpolate world units per pixel so anchor and center settle together.
+    // Interpolate world units per pixel so a fixed screen point stays anchored.
     const inverseZoom = Phaser.Math.Linear(
       1 / camera.zoom,
       1 / target.zoom,
@@ -556,29 +586,54 @@ export class CityScene extends Phaser.Scene {
       x: camera.width / 2,
       y: camera.height / 2,
     });
-    if (this.followsCar) {
-      // Following a smoothed point also eases into large jumps, such as a skipped trip.
-      this.followCenter = {
-        x: Phaser.Math.Linear(this.followCenter.x, target.center.x, blend),
-        y: Phaser.Math.Linear(this.followCenter.y, target.center.y, blend),
-      };
+    const focus = this.zoomFocus;
+    let center: Point;
+    if (focus) {
+      const currentScreen = this.toScreen(focus.world);
+      const x = Phaser.Math.Linear(
+        currentScreen.x,
+        focus.viewport.x * camera.width,
+        blend,
+      );
+      const y = Phaser.Math.Linear(
+        currentScreen.y,
+        focus.viewport.y * camera.height,
+        blend,
+      );
+      center = this.boundedCenter(
+        {
+          x: focus.world.x - (x - camera.width / 2) / zoom,
+          y: focus.world.y - (y - camera.height / 2) / zoom,
+        },
+        zoom,
+      );
+      target.center = center;
+    } else {
+      if (this.followsCar) {
+        target.center = this.boundedCenter(this.position, target.zoom);
+        // Following a smoothed point also eases into large jumps, such as a skipped trip.
+        this.followCenter = {
+          x: Phaser.Math.Linear(this.followCenter.x, target.center.x, blend),
+          y: Phaser.Math.Linear(this.followCenter.y, target.center.y, blend),
+        };
+      }
+      const goal = this.followsCar ? this.followCenter : target.center;
+      center = this.boundedCenter(
+        {
+          x: Phaser.Math.Linear(current.x, goal.x, blend),
+          y: Phaser.Math.Linear(current.y, goal.y, blend),
+        },
+        zoom,
+      );
     }
-    const goal = this.followsCar ? this.followCenter : target.center;
-    const center = this.boundedCenter(
-      {
-        x: Phaser.Math.Linear(current.x, goal.x, blend),
-        y: Phaser.Math.Linear(current.y, goal.y, blend),
-      },
-      zoom,
-    );
     if (!this.followsCar) this.followCenter = center;
     camera.setZoom(zoom).centerOn(center.x, center.y);
     const markerScale = 1 / Math.max(zoom, 0.6);
     for (const marker of this.stopMarkers) marker.setScale(markerScale);
   }
 
-  private startManualCamera() {
-    if (!this.followsCar) return;
+  private startManualCamera(rebase = false) {
+    if (!this.followsCar && !rebase) return;
     const camera = this.cameras.main;
     this.cameraTarget.center = this.fromScreen({
       x: camera.width / 2,
@@ -586,6 +641,7 @@ export class CityScene extends Phaser.Scene {
     });
     this.cameraTarget.zoom = camera.zoom;
     this.followsCar = false;
+    this.zoomFocus = null;
   }
 
   private toScreen(point: Point): Point {
@@ -614,28 +670,21 @@ export class CityScene extends Phaser.Scene {
     };
   }
 
-  private zoomAround(factor: number, anchor: Point, nextAnchor = anchor) {
+  private zoomAround(factor: number, anchor: Point, nextAnchor?: Point) {
     const camera = this.cameras.main;
     this.startManualCamera();
     const target = this.cameraTarget;
-    const halfWidth = camera.width / 2;
-    const halfHeight = camera.height / 2;
     const minimum = this.minimumZoom();
-    const zoom = Phaser.Math.Clamp(target.zoom * factor, minimum, minimum * 4);
-    target.center = this.boundedCenter(
-      {
-        x:
-          target.center.x +
-          (anchor.x - halfWidth) / target.zoom -
-          (nextAnchor.x - halfWidth) / zoom,
-        y:
-          target.center.y +
-          (anchor.y - halfHeight) / target.zoom -
-          (nextAnchor.y - halfHeight) / zoom,
-      },
-      zoom,
-    );
-    target.zoom = zoom;
+    const screen = nextAnchor ?? anchor;
+    this.zoomFocus = {
+      world: (nextAnchor && this.zoomFocus?.world) || this.fromScreen(anchor),
+      viewport: { x: screen.x / camera.width, y: screen.y / camera.height },
+    };
+    // A wheel reversal cancels the pending zoom, starting at what is visible now.
+    const reversing =
+      !nextAnchor && (target.zoom - camera.zoom) * (factor - 1) < 0;
+    const startZoom = reversing ? camera.zoom : target.zoom;
+    target.zoom = Phaser.Math.Clamp(startZoom * factor, minimum, minimum * 4);
   }
 
   private attachControls() {
@@ -663,6 +712,7 @@ export class CityScene extends Phaser.Scene {
           dragged: this.pointers.size > 0,
         });
         if (this.pointers.size === 2) {
+          this.startManualCamera(true);
           for (const pointer of this.pointers.values()) pointer.dragged = true;
         }
       },
@@ -700,7 +750,7 @@ export class CityScene extends Phaser.Scene {
           return;
         }
 
-        this.startManualCamera();
+        this.startManualCamera(this.zoomFocus !== null);
         const target = this.cameraTarget;
         target.center = this.boundedCenter(
           {
@@ -742,8 +792,14 @@ export class CityScene extends Phaser.Scene {
     canvas.addEventListener(
       "wheel",
       (event) => {
+        const unit = event.deltaMode;
+        if (event.deltaY === 0) return;
         event.preventDefault();
-        this.zoomAround(event.deltaY < 0 ? 1.15 : 1 / 1.15, pointOf(event));
+        const distance =
+          event.deltaY *
+          (unit === 1 ? 100 / 3 : unit === 2 ? camera.height : 1);
+        const steps = Phaser.Math.Clamp(distance / 100, -4, 4);
+        this.zoomAround(1.15 ** -steps, pointOf(event));
       },
       { passive: false, signal },
     );
