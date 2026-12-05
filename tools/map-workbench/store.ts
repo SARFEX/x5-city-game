@@ -111,8 +111,8 @@ export async function getMapSources(
       join(assets, "map-hd.webp"),
     ),
     matchingMaster(
-      join(masterDirectory, "exports/overlay-restored-master.png"),
-      join(root, ".city-map-work/exports/map-hd-occlusion.png"),
+      join(root, ".city-map-work/occlusion-v2/exports/mask-master-alpha.png"),
+      join(root, ".city-map-work/occlusion-v2/exports/map-hd-occlusion.png"),
       join(assets, "map-hd-occlusion.png"),
     ),
   ]);
