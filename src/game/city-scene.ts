@@ -727,10 +727,7 @@ export class CityScene extends Phaser.Scene {
     target.zoom = Phaser.Math.Clamp(target.zoom, minimum, minimum * 4);
 
     const settlingMs = this.followsCar ? 110 : 40;
-    const blend =
-      immediate || this.reduceMotion.matches
-        ? 1
-        : -Math.expm1(-delta / settlingMs);
+    const blend = immediate ? 1 : -Math.expm1(-delta / settlingMs);
     // Interpolate world units per pixel so a fixed screen point stays anchored.
     const inverseZoom = Phaser.Math.Linear(
       1 / camera.zoom,

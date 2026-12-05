@@ -288,10 +288,11 @@ test("щипок и смена ориентации сохраняют прев�
   expect(await previewArrival(page.getByRole("status"))).toBe(eta);
 });
 
-test("повторное нажатие прицела возвращает начальный масштаб", async ({
+test("повторное нажатие прицела плавно возвращает начальный масштаб при уменьшенном движении", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.clock.install();
   await page.goto("/");
   const time = page.locator("#city-time");
   await expect(time).toHaveText("15:40");
@@ -299,14 +300,10 @@ test("повторное нажатие прицела возвращает на
   const closeRoute = page.getByRole("button", { name: "Закрыть маршрут" });
   const locateCar = page.getByRole("button", { name: "К машине" });
   const menu = page.locator("#shift-menu summary");
+  await expect(locateCar).toBeVisible();
+  await page.clock.runFor(64);
 
   const tapTamara = async (x: number, y: number) => {
-    await page.evaluate(
-      () =>
-        new Promise<void>((ready) => {
-          requestAnimationFrame(() => requestAnimationFrame(() => ready()));
-        }),
-    );
     await page.touchscreen.tap(x, y);
     await expect(tamara).toBeVisible();
   };
@@ -318,10 +315,20 @@ test("повторное нажатие прицела возвращает на
   for (let i = 0; i < 2; i++) await page.locator("#zoom-out").tap();
   await menu.tap();
 
+  // Let the first aim command recover the view at the chosen zoom level.
   await locateCar.tap();
+  await page.clock.runFor(750);
   await tapTamara(308, 318);
   await closeRoute.tap();
-  await locateCar.tap();
+
+  // The pin must be hittable between its two resting positions mid-transition.
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  await locateCar.evaluate((button: HTMLButtonElement) => button.click());
+  await page.clock.runFor(80);
+  await tapTamara(335, 291);
+  await page.clock.runFor(750);
+  await page.clock.resume();
+  await closeRoute.tap();
   await tapTamara(366, 261);
   await expect(time).toHaveText("15:40");
 });
