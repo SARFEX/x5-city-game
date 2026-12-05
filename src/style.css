@@ -575,7 +575,7 @@ dialog::backdrop {
   inset: var(--warehouse-top) var(--warehouse-right) var(--warehouse-bottom)
     var(--warehouse-left);
   inline-size: min(
-    27rem,
+    31rem,
     calc(100% - var(--warehouse-left) - var(--warehouse-right))
   );
   max-inline-size: none;
@@ -590,116 +590,90 @@ dialog::backdrop {
   justify-content: space-between;
   align-items: center;
   gap: 0.5rem;
+  margin-block-end: 0.6rem;
+}
+.warehouse-heading h2 {
+  font-size: 1.35rem;
+  font-weight: 850;
+}
+.warehouse-scene {
+  display: block;
+  inline-size: 100%;
+  aspect-ratio: 3.15;
+  max-block-size: 9.5rem;
   margin-block-end: 0.65rem;
+  border-radius: 0.9rem;
+  background: #d7d2bb;
+  object-fit: cover;
 }
 .warehouse-board {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 2.5fr) auto minmax(0, 1.1fr);
   align-items: center;
-  gap: clamp(0.25rem, 1.8vw, 0.6rem);
+  gap: clamp(0.25rem, 1.4vw, 0.65rem);
 }
 .warehouse-zone {
   display: grid;
-  justify-items: center;
+  grid-template-columns: minmax(0, 1fr);
   min-inline-size: 0;
-  padding: 0.55rem clamp(0.27rem, 2vw, 0.65rem);
-  border: 1px solid #d5dacb;
+  padding: 0.6rem clamp(0.35rem, 1.8vw, 0.75rem);
+  border: 1px solid #d9dece;
   border-radius: 0.9rem;
-  background: #e9eee2;
+  background: linear-gradient(160deg, #edf0e3, #e1e7d8);
 }
 .warehouse-zone[data-warehouse-zone="cargo"] {
-  border-color: #e4d8c8;
-  background: #f0e7dc;
+  container-type: inline-size;
+  border-color: #334e40;
+  background: linear-gradient(160deg, #365547, #253d33);
+  color: #fff8ee;
 }
 .warehouse-zone h3 {
-  margin: 0.24rem 0 0;
-  font-size: 0.94rem;
+  margin: 0;
+  font-size: clamp(0.77rem, 3.7vw, 0.98rem);
   font-weight: 820;
-  line-height: 1.13;
+  line-height: 1.15;
+}
+#warehouse-cargo-title {
+  font-size: clamp(0.66rem, 19cqi, 0.98rem);
 }
 .warehouse-count {
-  margin-block-start: 0.18rem;
+  margin-block-start: 0.16rem;
   color: var(--muted);
   font-size: 0.72rem;
-  font-weight: 700;
+  font-weight: 750;
   font-variant-numeric: tabular-nums;
 }
-.warehouse-emblem {
-  position: relative;
-  inline-size: 3.2rem;
-  block-size: 2.45rem;
-  color: var(--green);
-}
-.warehouse-emblem::before,
-.warehouse-emblem::after {
-  position: absolute;
-  content: "";
-}
-.warehouse-emblem::before {
-  inset: 0.6rem 0 0.1rem;
-  border: 2px solid currentColor;
-  border-radius: 0.35rem 0.35rem 0.18rem 0.18rem;
-  background: #fdfcf4;
-}
-.warehouse-emblem::after {
-  inset: 0.1rem -0.1rem auto;
-  block-size: 0.9rem;
-  clip-path: polygon(50% 0, 100% 67%, 100% 100%, 0 100%, 0 67%);
-  background: currentColor;
-}
-.warehouse-emblem i {
-  position: absolute;
-  inset: 1.12rem 0.75rem 0.23rem;
-  border: 1px solid #527b58;
-  border-radius: 0.15rem 0.15rem 0 0;
-  background: repeating-linear-gradient(#d5e0ca 0 3px, #a4baa1 3px 4px);
-}
-.warehouse-emblem--cargo::before {
-  inset: 0.25rem 0.13rem 0.22rem;
-  border-radius: 45% 45% 0.42rem 0.42rem / 30% 30% 0.42rem 0.42rem;
-  background: #fffdf6;
-}
-.warehouse-emblem--cargo::after {
-  inset: auto 0.55rem 0.06rem;
-  block-size: 0.39rem;
-  clip-path: none;
-  background: linear-gradient(
-    90deg,
-    #29352b 20%,
-    transparent 20% 80%,
-    #29352b 80%
-  );
-  border-radius: 0.15rem;
-}
-.warehouse-emblem--cargo i {
-  inset: 0.54rem 0.52rem 0.64rem;
-  border: 2px solid #aebea8;
-  border-radius: 0.4rem 0.4rem 0.2rem 0.2rem;
-  background: #36493e;
-  box-shadow:
-    -0.34rem 0.53rem 0 -0.35rem var(--action),
-    0.34rem 0.53rem 0 -0.35rem var(--action);
+.warehouse-zone[data-warehouse-zone="cargo"] .warehouse-count {
+  color: #d5e0d1;
 }
 .warehouse-slots {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.25rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(0.2rem, 1vw, 0.4rem);
   inline-size: 100%;
-  margin-block-start: 0.5rem;
+  margin-block-start: 0.52rem;
+}
+.warehouse-zone[data-warehouse-zone="cargo"] .warehouse-slots {
+  grid-template-columns: minmax(0, 1fr);
 }
 .warehouse-slot {
   display: grid;
   place-items: center;
-  block-size: clamp(2.75rem, 13vw, 3.6rem);
-  border: 1px dashed #82917e;
-  border-radius: 0.48rem;
-  background: #fffdf64d;
+  block-size: clamp(2.75rem, 12vw, 3.45rem);
+  border: 1px dashed #7e8d77;
+  border-radius: 0.55rem;
+  background: #fffdf659;
+  box-shadow: inset 0 2px 6px #263c2814;
   user-select: none;
 }
+.warehouse-zone[data-warehouse-zone="cargo"] .warehouse-slot:not(.is-filled) {
+  border-color: #a4b8a5;
+  background: #162e2660;
+}
 .warehouse-slot.is-filled {
-  border-color: #c1ae92;
+  border-color: #c3b397;
   border-style: solid;
-  background: #fffaf0;
+  background: linear-gradient(#fffdf6, #f8efe0);
 }
 .warehouse-zone.can-transfer .warehouse-slot.is-filled {
   cursor: grab;
@@ -717,18 +691,21 @@ dialog::backdrop {
   border-color: var(--green);
   background: #f0f7e9;
 }
-.warehouse-zone .warehouse-slot.is-drop-hover {
+.warehouse-zone.is-drop-target .warehouse-slot.is-drop-hover {
   border-style: solid;
   background: #d3ebce;
 }
 .warehouse-box,
 .warehouse-drag-ghost {
   box-sizing: border-box;
-  inline-size: min(76%, 2.325rem);
+  inline-size: min(76%, 2.55rem);
   block-size: clamp(1.48rem, 6vw, 2rem);
-  border: 1.5px solid #845a31;
-  border-radius: 0.23rem;
-  background: linear-gradient(135deg, #edbf86 55%, #dda366 55%);
+  border: 1px solid #99663a;
+  border-radius: 0.25rem;
+  background: linear-gradient(105deg, #e8b67e 72%, #cd9255 72%);
+  box-shadow:
+    inset 0 3px #f4cb97,
+    0 2px 3px #432d192b;
   pointer-events: none;
 }
 .warehouse-box {
@@ -754,6 +731,35 @@ dialog::backdrop {
   inline-size: 2.325rem;
   box-shadow: 0 4px 10px #29352b59;
   transform: translate(-50%, calc(-50% - 1.1rem));
+}
+@media (orientation: landscape) and (min-width: 32rem) and (max-height: 28rem) {
+  .warehouse-dialog[open] {
+    display: grid;
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.4fr);
+    align-items: center;
+    column-gap: 0.65rem;
+    inline-size: min(
+      40rem,
+      calc(100% - var(--warehouse-left) - var(--warehouse-right))
+    );
+    padding: 0.65rem;
+  }
+  .warehouse-dialog
+    :is(
+      .warehouse-heading,
+      #warehouse-hint,
+      #warehouse-transfer-cost,
+      #warehouse-status
+    ) {
+    grid-column: 1 / -1;
+  }
+  .warehouse-scene {
+    max-block-size: none;
+    margin-block-end: 0;
+  }
+  .warehouse-slot {
+    block-size: 2.75rem;
+  }
 }
 .warehouse-arrows {
   display: grid;
@@ -937,6 +943,9 @@ dialog::backdrop {
   }
 }
 @media (max-width: 22rem) {
+  .warehouse-zone[data-warehouse-zone="cargo"] {
+    padding-inline: 0.25rem;
+  }
   .route-name {
     font-size: 0.8125rem;
   }

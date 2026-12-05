@@ -13,7 +13,7 @@ interface Order {
 export const shiftStart = 15 * 60 + 40;
 export const shiftEnd = 18 * 60 + 30;
 export const cargoCapacity = 2;
-export const warehouseCapacity = 2;
+export const warehouseCapacity = 6;
 export const storeLoadMinutes = 4;
 
 const warehouseHandlingMinutes = 4;
@@ -91,7 +91,7 @@ export function createShift(): Shift {
     at: "warehouse",
     travelTo: null,
     cargo: cargoCapacity,
-    warehouse: warehouseCapacity,
+    warehouse: 2,
     store: 2,
     delivered: { oksana: 0, tamara: 0, lera: 0, ruslan: 0, pavel: 0 },
     visited: {

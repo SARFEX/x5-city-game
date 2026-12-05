@@ -85,11 +85,15 @@ test("заказы, складская догрузка и частичный и
   await expect(page.locator("#stop-here")).toHaveText("Вы здесь");
   await chooseStop(page, "warehouse");
   await expect(warehouse).toBeVisible();
+  const shelfSlots = warehouse.locator(
+    '[data-warehouse-zone="warehouse"] [data-warehouse-slot]',
+  );
+  await expect(shelfSlots).toHaveCount(6);
   await expect(warehouse.locator("#warehouse-stock-count")).toHaveText(
-    "2 из 2",
+    "2 из 6",
   );
   await expect(warehouse.locator("#warehouse-load")).toBeDisabled();
-  await expect(warehouse.locator("#warehouse-unload")).toBeDisabled();
+  await expect(warehouse.locator("#warehouse-unload")).toBeEnabled();
   await page.keyboard.press("Escape");
   await expect(warehouseTitle).toBeFocused();
 
@@ -138,9 +142,11 @@ test("заказы, складская догрузка и частичный и
   await expect(page.locator("#order-progress")).toHaveText("1/5");
   await travel(page, "warehouse");
   await expect(warehouse).toBeVisible();
-  const shelfSlots = warehouse.locator(
-    '[data-warehouse-zone="warehouse"] [data-warehouse-slot]',
-  );
+  const filledShelfSlot = warehouse
+    .locator(
+      '[data-warehouse-zone="warehouse"] [data-warehouse-slot].is-filled',
+    )
+    .first();
   const trunk = warehouse.locator('[data-warehouse-zone="cargo"]');
   const filledTrunkSlot = trunk.locator("[data-warehouse-slot].is-filled");
   const emptyTrunkSlot = trunk.locator("[data-warehouse-slot]:not(.is-filled)");
@@ -150,16 +156,16 @@ test("заказы, складская догрузка и частичный и
   const stockTime = afterTransfer.toISOString().slice(11, 19);
 
   const touch = await page.context().newCDPSession(page);
-  await dragBox(touch, shelfSlots.last(), filledTrunkSlot);
+  await dragBox(touch, filledShelfSlot, filledTrunkSlot);
   await expect(time).toHaveAttribute("datetime", arrivalTime);
   await expect(warehouse.locator("#warehouse-stock-count")).toHaveText(
-    "2 из 2",
+    "2 из 6",
   );
-  await dragBox(touch, shelfSlots.last(), emptyTrunkSlot);
+  await dragBox(touch, filledShelfSlot, emptyTrunkSlot);
   await expect(time).toHaveAttribute("datetime", stockTime);
   await touch.detach();
   await expect(warehouse.locator("#warehouse-stock-count")).toHaveText(
-    "1 из 2",
+    "1 из 6",
   );
   await expect(page.locator("#cargo-count")).toHaveText("2 из 2");
   await expect(warehouse.locator("#warehouse-load")).toBeDisabled();

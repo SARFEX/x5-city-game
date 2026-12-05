@@ -16,6 +16,7 @@ import {
   shiftStart,
   stopOnRoad,
   transferWarehouseBox,
+  warehouseCapacity,
   warehouseTransferOptions,
 } from "../src/game/shift";
 
@@ -60,11 +61,38 @@ test("заказы и все запасы известны на старте с�
   expect(warehouseTransferOptions(shift, "load").disabledReason).toBe(
     "Багажник заполнен.",
   );
-  expect(warehouseTransferOptions(shift, "unload").disabledReason).toBe(
-    "Склад заполнен.",
-  );
+  expect(
+    warehouseTransferOptions(shift, "unload").disabledReason,
+  ).toBeUndefined();
   expect(transferWarehouseBox(shift, "load")).toBe(shift);
-  expect(transferWarehouseBox(shift, "unload")).toBe(shift);
+});
+
+test("склад вмещает все шесть коробок при двух коробках на старте", () => {
+  const shift = createShift();
+  const unloaded = transferWarehouseBox(
+    transferWarehouseBox(shift, "unload"),
+    "unload",
+  );
+  expect(unloaded).toMatchObject({
+    cargo: 0,
+    warehouse: 4,
+    minute: shift.minute + 4,
+  });
+
+  const collectedStoreStock = applyStopAction(visit(unloaded, "store"), "load");
+  const returned = visit(collectedStoreStock, "warehouse");
+  const filled = transferWarehouseBox(
+    transferWarehouseBox(returned, "unload"),
+    "unload",
+  );
+  expect(warehouseCapacity).toBe(6);
+  expect(filled).toMatchObject({
+    cargo: 0,
+    warehouse: warehouseCapacity,
+    store: 0,
+    minute: returned.minute + 4,
+  });
+  expect(transferWarehouseBox(filled, "unload")).toBe(filled);
 });
 
 test("склад перемещает по одной коробке в любую сторону, учитывая заполнение и время визита", () => {
@@ -83,7 +111,11 @@ test("склад перемещает по одной коробке в любу
     warehouse: 2,
     minute: loadedOne.minute,
   });
-  expect(transferWarehouseBox(returned, "unload")).toBe(returned);
+  expect(transferWarehouseBox(returned, "unload")).toMatchObject({
+    cargo: 0,
+    warehouse: 3,
+    minute: loadedOne.minute,
+  });
   expect(transferWarehouseBox(returned, "load")).toEqual(loadedOne);
 
   shift = applyStopAction(visit(loadedOne, "tamara"), "deliver-one");

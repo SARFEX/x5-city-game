@@ -204,16 +204,34 @@
           <span class="icon-close" aria-hidden="true"></span>
         </button>
       </header>
+      <img
+        class="warehouse-scene"
+        src="/src/assets/warehouse/loading-yard.webp"
+        alt=""
+        decoding="async"
+        fetchpriority="low"
+      >
       <div class="warehouse-board">
         <section
           class="warehouse-zone"
           data-warehouse-zone="warehouse"
           aria-labelledby="warehouse-stock-title"
         >
-          <span class="warehouse-emblem" aria-hidden="true"><i></i></span>
           <h3 id="warehouse-stock-title">Склад</h3>
           <span id="warehouse-stock-count" class="warehouse-count"></span>
           <div class="warehouse-slots" aria-hidden="true">
+            <div class="warehouse-slot" data-warehouse-slot>
+              <span class="warehouse-box"></span>
+            </div>
+            <div class="warehouse-slot" data-warehouse-slot>
+              <span class="warehouse-box"></span>
+            </div>
+            <div class="warehouse-slot" data-warehouse-slot>
+              <span class="warehouse-box"></span>
+            </div>
+            <div class="warehouse-slot" data-warehouse-slot>
+              <span class="warehouse-box"></span>
+            </div>
             <div class="warehouse-slot" data-warehouse-slot>
               <span class="warehouse-box"></span>
             </div>
@@ -245,11 +263,6 @@
           data-warehouse-zone="cargo"
           aria-labelledby="warehouse-cargo-title"
         >
-          <span
-            class="warehouse-emblem warehouse-emblem--cargo"
-            aria-hidden="true"
-            ><i></i></span
-          >
           <h3 id="warehouse-cargo-title">Багажник</h3>
           <span id="warehouse-cargo-count" class="warehouse-count"></span>
           <div class="warehouse-slots" aria-hidden="true">
