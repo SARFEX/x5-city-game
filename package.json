@@ -12,6 +12,7 @@
     "dev": "vite",
     "preview": "vite preview",
     "build": "vite build",
+    "map:export": "node tools/map-workbench/export.ts",
     "check": "biome check . && tsc --noEmit",
     "test:e2e": "playwright test"
   },
