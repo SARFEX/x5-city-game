@@ -45,7 +45,7 @@ interface LaneSample {
 
 const projectionY = 0.62;
 const laneCellSize = 32;
-const trafficLimit = 12;
+const trafficLimit = 18;
 const headway = 0.36;
 const yieldDelay = 0.65;
 const blockedTripLimit = 3.5;

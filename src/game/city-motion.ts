@@ -22,8 +22,11 @@ interface MotionStep extends MotionEdge {
 }
 
 export const brakingDuration = 0.2;
-const acceleration = 95;
-const deceleration = 135;
+const animationSpeed = 0.8;
+// Scale acceleration with speed squared so cars still accelerate over the same distance.
+const acceleration = 95 * animationSpeed ** 2;
+const deceleration = 135 * animationSpeed ** 2;
+const headingSample = 0.14 / animationSpeed;
 
 export function brakingTravelTime(elapsed: number): number {
   const progress = Math.min(elapsed / brakingDuration, 1);
@@ -113,7 +116,7 @@ export function createMotion(
 
   for (const [index, segment] of segments.entries()) {
     const points = segment.points;
-    const speed = travelSpeed(segment);
+    const speed = travelSpeed(segment) * animationSpeed;
     for (let i = 1; i < points.length; i++) {
       const from = points[i - 1];
       const to = points[i];
@@ -273,8 +276,8 @@ export function createMotion(
       };
     },
     poseAt(time: number) {
-      const before = positionAt(time - 0.14);
-      const after = positionAt(time + 0.14);
+      const before = positionAt(time - headingSample);
+      const after = positionAt(time + headingSample);
       return {
         position: positionAt(time),
         angle:

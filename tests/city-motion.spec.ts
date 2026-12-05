@@ -39,7 +39,7 @@ test("замедляет машину у стыка, плавно меняет �
   const motion = createMotion(segments);
   if (!motion) throw new Error("У маршрута нет траектории");
 
-  expect(motion.duration).toBeGreaterThan(80 / 55);
+  expect(motion.duration).toBeGreaterThan(80 / 44);
   expect(motion.poseAt(0)).toEqual({ position: start, angle: 0 });
   const turn = motion.poseAt(elapsedAtMinutes(motion, 1));
   expect(turn.position.x).toBeCloseTo(corner.x);
@@ -49,7 +49,7 @@ test("замедляет машину у стыка, плавно меняет �
   expect(motion.poseAt(motion.duration)).toEqual({ position: end, angle: 90 });
 });
 
-test("во дворе машина едет медленнее и учитывает стоимость пройденного участка", () => {
+test("темп 88 на магистрали и 44 во дворе сохраняет стоимость проезда", () => {
   const junction = { x: 110, y: 0 };
   const segments: DrivingSegment[] = [
     {
@@ -66,15 +66,15 @@ test("во дворе машина едет медленнее и учитыва
   const motion = createMotion(segments);
   if (!motion) throw new Error("У маршрута нет траектории");
 
-  expect(motion.duration).toBeGreaterThan(3);
-  expect(motion.poseAt(0.5).position.x).toBe(55);
+  expect(motion.duration).toBeGreaterThan(3.75);
+  expect(motion.poseAt(0.5).position.x).toBeCloseTo(44);
   const junctionTime = elapsedAtMinutes(motion, 2);
   expect(motion.poseAt(junctionTime + 0.5).position.x - junction.x).toBeCloseTo(
-    27.5,
+    22,
   );
   expect(motion.minutesAt(0)).toBe(0);
-  expect(motion.minutesAt(0.5)).toBe(1);
-  expect(motion.minutesAt(junctionTime + 1)).toBeCloseTo(4.5);
+  expect(motion.minutesAt(0.5)).toBeCloseTo(0.8);
+  expect(motion.minutesAt(junctionTime + 1)).toBeCloseTo(4);
   expect(motion.minutesAt(motion.duration)).toBe(7);
   expect(motion.remainingAt(junctionTime + 0.01).segments[0].kind).toBe(
     "local",
@@ -114,13 +114,13 @@ test("разгоняется постепенно при выезде на ма�
     (motion.poseAt(time + 0.001).position.x - motion.poseAt(time).position.x) /
     0.001;
   expect(speedAt(0)).toBeLessThan(1);
-  expect(speedAt(0.2)).toBeGreaterThan(15);
-  expect(speedAt(1)).toBeCloseTo(55, 1);
+  expect(speedAt(0.25)).toBeGreaterThan(12);
+  expect(speedAt(1)).toBeCloseTo(44, 1);
   const junction = elapsedAtMinutes(motion, 2);
   expect(speedAt(junction - 0.001)).toBeCloseTo(speedAt(junction), 0);
-  expect(speedAt(junction + 0.2)).toBeGreaterThan(70);
-  expect(speedAt(junction + 0.2)).toBeLessThan(80);
-  expect(speedAt(junction + 0.7)).toBeCloseTo(110, 1);
+  expect(speedAt(junction + 0.25)).toBeGreaterThan(56);
+  expect(speedAt(junction + 0.25)).toBeLessThan(64);
+  expect(speedAt(junction + 0.875)).toBeCloseTo(88, 1);
   expect(speedAt(motion.duration - 0.001)).toBeLessThan(1);
   expect(motion.minutesAt(motion.duration)).toBe(10);
 
@@ -222,7 +222,7 @@ test("дальние машины визуально едут медленнее
   const near = motionAtDepth(1000);
   expect(far.duration).toBeGreaterThan(middle.duration);
   expect(middle.duration).toBeGreaterThan(near.duration);
-  expect(near.duration).toBe(1);
+  expect(near.duration).toBeCloseTo(1.25);
   const speedRatio = far.poseAt(0.5).position.x / near.poseAt(0.5).position.x;
   expect(speedRatio).toBeGreaterThan(0.75);
   expect(speedRatio).toBeLessThan(0.8);

@@ -93,21 +93,21 @@ test("машины безопасно проезжают перекрёсток 
       finished.add(id);
       seen.delete(id);
     }
-    expect(traffic.vehicles.length).toBeLessThanOrEqual(12);
+    expect(traffic.vehicles.length).toBeLessThanOrEqual(18);
   }
   expect(finished.size).toBeGreaterThan(20);
   expect(models.size).toBeGreaterThan(4);
 });
 
-test("в свободном потоке одновременно едут двенадцать машин", () => {
-  const route = lane({ x: -40, y: 440 }, { x: 1460, y: 440 });
+test("в свободном потоке одновременно едут до восемнадцати машин", () => {
+  const route = lane({ x: -40, y: 440 }, { x: 2360, y: 440 });
   const traffic = createCityTraffic([route], worldHeight, 8, () => 0.3);
   const player = { position: { x: 140, y: 370 }, angle: 90 };
-  for (let frame = 0; frame < 720; frame++) {
+  for (let frame = 0; frame < 1200; frame++) {
     traffic.step(tick, player, player);
     requireClearance(player, traffic.vehicles);
   }
-  expect(traffic.vehicles).toHaveLength(12);
+  expect(traffic.vehicles).toHaveLength(18);
 });
 
 test("новые машины распределяются по северу, центру и западу, а занятый въезд пропускают", () => {
@@ -234,6 +234,9 @@ test("в однополосном конфликте встречная маши
 test("встречная машина уступает игроку, пока на соседней дороге продолжаются въезды", () => {
   const independent = lane({ x: -40, y: 730 }, { x: 760, y: 730 });
   const eastbound = lane({ x: -40, y: 440 }, { x: 460, y: 440 });
+  const playerRoute = lane({ x: 340, y: 440 }, { x: 40, y: 440 });
+  const motion = createMotion(playerRoute.segments, worldHeight, true);
+  if (!motion) throw new Error("У рейса нет траектории");
   const traffic = createCityTraffic(
     [
       { ...independent, regions: ["west"] as const },
@@ -243,7 +246,8 @@ test("встречная машина уступает игроку, пока н
     3,
     () => 0.1,
   );
-  let player = { position: { x: 340, y: 440 }, angle: 180 };
+  let elapsed = 0;
+  let player = motion.poseAt(0);
   const seen = new Set<number>();
   for (let frame = 0; frame < 48; frame++) {
     traffic.step(tick, player, player);
@@ -252,16 +256,12 @@ test("встречная машина уступает игроку, пока н
 
   let waited = 0;
   let enteredWhileWaiting = false;
-  for (let frame = 0; frame < 720 && player.position.x > 40; frame++) {
-    const next = {
-      position: { x: player.position.x - 1.6, y: 440 },
-      angle: 180,
-    };
-    const ahead = {
-      position: { x: player.position.x - 25, y: 440 },
-      angle: 180,
-    };
+  for (let frame = 0; frame < 720 && elapsed < motion.duration; frame++) {
+    const time = Math.min(motion.duration, elapsed + tick);
+    const next = motion.poseAt(time);
+    const ahead = motion.poseAt(Math.min(motion.duration, time + 0.26));
     if (traffic.step(tick, player, next, ahead)) {
+      elapsed = time;
       player = next;
       waited = 0;
     } else {
@@ -276,7 +276,7 @@ test("встречная машина уступает игроку, пока н
     requireClearance(player, traffic.vehicles);
   }
   expect(enteredWhileWaiting).toBe(true);
-  expect(player.position.x).toBeLessThanOrEqual(40);
+  expect(player.position.x).toBe(40);
 });
 
 const parking = {
