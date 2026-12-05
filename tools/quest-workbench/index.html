@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f6f1e7">
+    <title>Проверка встреч · Выручаем</title>
+    <link rel="stylesheet" href="./styles.css">
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <span class="brand">Выручаем <span>Герои добрых дел</span></span>
+        <a href="/" class="game-link"
+          >Открыть игру <span aria-hidden="true">↗</span></a
+        >
+      </div>
+    </header>
+
+    <main class="workbench">
+      <h1>Проверка встреч</h1>
+      <nav class="characters" id="characters" aria-label="Получатели"></nav>
+
+      <div class="workspace">
+        <section class="scene panel" aria-labelledby="scene-title">
+          <div id="scene-media" class="scene-media">
+            <div id="scene-frame" class="scene-frame" hidden>
+              <img id="scene-image" class="frame-art" alt="">
+              <div
+                id="scene-parcels"
+                class="scene-parcels"
+                aria-hidden="true"
+                hidden
+              ></div>
+            </div>
+            <p id="scene-unavailable" class="scene-unavailable" hidden>
+              Иллюстрация пока недоступна
+            </p>
+          </div>
+          <div class="scene-content">
+            <h2 id="scene-title" tabindex="-1" aria-describedby="scene-text">
+              Руслан
+            </h2>
+            <p id="scene-text" class="scene-text"></p>
+            <fieldset
+              id="scene-actions"
+              class="scene-actions"
+              aria-label="Действия встречи"
+            ></fieldset>
+            <p id="exit" class="exit-status" role="status" hidden></p>
+          </div>
+        </section>
+
+        <aside class="inspector" aria-label="Параметры тестового визита">
+          <section class="panel settings" aria-labelledby="settings-title">
+            <h2 id="settings-title">Условия визита</h2>
+            <form id="setup">
+              <label class="field">
+                Ситуация
+                <select id="preset"></select>
+              </label>
+              <div class="field-pair">
+                <label class="field">
+                  Время прибытия
+                  <input
+                    id="arrival"
+                    type="text"
+                    placeholder="17:00"
+                    pattern="(?:[01][0-9]|2[0-3]):[0-5][0-9](?::[0-5][0-9])?"
+                    title="Время в формате ЧЧ:ММ или ЧЧ:ММ:СС"
+                    maxlength="8"
+                    spellcheck="false"
+                    required
+                  >
+                </label>
+                <label class="field">
+                  Коробок в кузове
+                  <select id="cargo">
+                    <option value="0">0</option>
+                    <option value="1">1</option>
+                    <option value="2">2</option>
+                  </select>
+                </label>
+              </div>
+              <details class="extra-settings">
+                <summary>Другие условия</summary>
+                <label class="field">
+                  Уже передано на этом адресе
+                  <input
+                    id="delivered"
+                    type="number"
+                    min="0"
+                    max="2"
+                    step="1"
+                    required
+                  >
+                </label>
+                <label class="check-field"
+                  ><input id="first-visit" type="checkbox"> Первый фактический
+                  визит</label
+                >
+                <label class="check-field"
+                  ><input id="served-visit" type="checkbox"> Передача в этот
+                  визит уже была</label
+                >
+                <label class="check-field"
+                  ><input id="last-delivery" type="checkbox"> Последний адрес
+                  смены</label
+                >
+              </details>
+              <button type="submit" class="solid settings-submit">
+                Начать визит
+              </button>
+            </form>
+          </section>
+
+          <section class="panel status" aria-labelledby="status-title">
+            <h2 id="status-title">Ход визита</h2>
+            <dl class="metrics">
+              <div>
+                <dt>Часы</dt>
+                <dd><time id="now"></time></dd>
+              </div>
+              <div>
+                <dt>В кузове</dt>
+                <dd id="current-cargo"></dd>
+              </div>
+              <div>
+                <dt>Передано</dt>
+                <dd id="current-delivered"></dd>
+              </div>
+              <div>
+                <dt>Баллы за визит</dt>
+                <dd id="bonus"></dd>
+              </div>
+            </dl>
+            <p id="parking" class="parking"></p>
+            <div class="visit-tools" id="visit-tools" hidden>
+              <button type="button" id="reopen">Открыть встречу снова</button>
+              <button type="button" id="return-with-box" hidden>
+                Вернуться со второй коробкой
+              </button>
+            </div>
+            <details class="history">
+              <summary>Журнал действий</summary>
+              <ol id="history"></ol>
+            </details>
+          </section>
+        </aside>
+      </div>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
