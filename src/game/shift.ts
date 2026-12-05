@@ -13,9 +13,10 @@ interface Order {
 export const shiftStart = 15 * 60 + 40;
 export const shiftEnd = 18 * 60 + 30;
 export const cargoCapacity = 2;
+export const warehouseCapacity = 2;
 export const storeLoadMinutes = 4;
 
-const warehouseLoadMinutes = 4;
+const warehouseHandlingMinutes = 4;
 const timeTolerance = 1e-8;
 const deliveryMinutes = { oksana: 4, tamara: 5, lera: 3, pavel: 3 };
 const ruslanMinutes = { walk: 3, drive: 5 };
@@ -67,6 +68,8 @@ export type ActionId =
   | "wait"
   | RuslanBranch;
 
+export type WarehouseTransfer = "load" | "unload";
+
 interface StopAction {
   id: ActionId;
   label: string;
@@ -88,7 +91,7 @@ export function createShift(): Shift {
     at: "warehouse",
     travelTo: null,
     cargo: cargoCapacity,
-    warehouse: 2,
+    warehouse: warehouseCapacity,
     store: 2,
     delivered: { oksana: 0, tamara: 0, lera: 0, ruslan: 0, pavel: 0 },
     visited: {
@@ -187,6 +190,55 @@ export function finishShift(shift: Shift): Shift {
   return { ...shift, endReason: "manual", bonusPending: false };
 }
 
+export function warehouseTransferOptions(
+  shift: Shift,
+  direction: WarehouseTransfer,
+) {
+  const minutes = shift.servedVisit ? 0 : warehouseHandlingMinutes;
+  let disabledReason: string | undefined;
+  if (shift.endReason) {
+    disabledReason = "Смена завершена.";
+  } else if (shift.at !== "warehouse" || shift.travelTo) {
+    disabledReason = "Коробки можно переложить на складе.";
+  } else if (direction === "load") {
+    if (shift.warehouse === 0) {
+      disabledReason = "На складе нет коробок.";
+    } else if (shift.cargo >= cargoCapacity) {
+      disabledReason = "Багажник заполнен.";
+    }
+  } else if (shift.cargo === 0) {
+    disabledReason = "В багажнике нет коробок.";
+  } else if (shift.warehouse >= warehouseCapacity) {
+    disabledReason = "Склад заполнен.";
+  }
+  if (!disabledReason && !canSpend(shift, minutes)) {
+    disabledReason = "Действие закончится после конца смены.";
+  }
+  return { minutes, disabledReason };
+}
+
+export function transferWarehouseBox(
+  shift: Shift,
+  direction: WarehouseTransfer,
+): Shift {
+  const { minutes, disabledReason } = warehouseTransferOptions(
+    shift,
+    direction,
+  );
+  if (disabledReason) return shift;
+
+  const loaded = direction === "load" ? 1 : -1;
+  return withMinute(
+    {
+      ...shift,
+      cargo: shift.cargo + loaded,
+      warehouse: shift.warehouse - loaded,
+      servedVisit: true,
+    },
+    shift.minute + minutes,
+  );
+}
+
 function stopAction(
   shift: Shift,
   id: ActionId,
@@ -233,21 +285,8 @@ export function getStopActions(
   shift: Shift,
   storeTimes?: RuslanStoreTimes,
 ): StopActions {
-  if (!shift.at || shift.endReason) return { actions: [] };
-  if (shift.at === "warehouse") {
-    const free = cargoCapacity - shift.cargo;
-    const boxes = Math.min(free, shift.warehouse);
-    const label = boxes === 1 ? "Загрузить коробку" : "Загрузить коробки";
-    const reason =
-      shift.warehouse === 0
-        ? "На складе больше нет коробок."
-        : free === 0
-          ? "В кузове нет свободных мест."
-          : undefined;
-    return {
-      actions: [stopAction(shift, "load", label, warehouseLoadMinutes, reason)],
-    };
-  }
+  if (!shift.at || shift.at === "warehouse" || shift.endReason)
+    return { actions: [] };
   if (shift.at === "store") {
     const reason =
       shift.store === 0
@@ -343,21 +382,11 @@ export function applyStopAction(
 ): Shift {
   const { actions, bonusPreview } = getStopActions(shift, storeTimes);
   const action = actions.find((option) => option.id === id);
-  if (!shift.at || !action || action.disabledReason) return shift;
+  if (!shift.at || shift.at === "warehouse" || !action || action.disabledReason)
+    return shift;
 
   const minute = shift.minute + action.minutes;
   if (id === "wait") return withMinute(shift, minute);
-  if (shift.at === "warehouse") {
-    const boxes = Math.min(cargoCapacity - shift.cargo, shift.warehouse);
-    return withMinute(
-      {
-        ...shift,
-        cargo: shift.cargo + boxes,
-        warehouse: shift.warehouse - boxes,
-      },
-      minute,
-    );
-  }
   if (shift.at === "store") {
     return withMinute(
       {

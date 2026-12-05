@@ -15,6 +15,8 @@ import {
   shiftEnd,
   shiftStart,
   stopOnRoad,
+  transferWarehouseBox,
+  warehouseTransferOptions,
 } from "../src/game/shift";
 
 const oksanaOpens = 17 * 60;
@@ -54,31 +56,112 @@ test("заказы и все запасы известны на старте с�
     opensAt: oksanaOpens,
   });
   expect(progress(shift)).toEqual({ addresses: 0, boxes: 0 });
-  expect(action(shift, "load")?.disabledReason).toBe(
-    "В кузове нет свободных мест.",
+  expect(getStopActions(shift).actions).toEqual([]);
+  expect(warehouseTransferOptions(shift, "load").disabledReason).toBe(
+    "Багажник заполнен.",
   );
-  expect(applyStopAction(shift, "load")).toBe(shift);
+  expect(warehouseTransferOptions(shift, "unload").disabledReason).toBe(
+    "Склад заполнен.",
+  );
+  expect(transferWarehouseBox(shift, "load")).toBe(shift);
+  expect(transferWarehouseBox(shift, "unload")).toBe(shift);
 });
 
-test("склад выдаёт по числу свободных мест и сохраняет остаток", () => {
+test("склад перемещает по одной коробке в любую сторону, учитывая заполнение и время визита", () => {
   let shift = applyStopAction(visit(createShift(), "pavel"), "deliver-one");
   shift = visit(shift, "warehouse");
-  const loadedOne = applyStopAction(shift, "load");
+  const loadedOne = transferWarehouseBox(shift, "load");
   expect(loadedOne).toMatchObject({
     cargo: 2,
     warehouse: 1,
     minute: shift.minute + 4,
   });
-  expect(applyStopAction(loadedOne, "load")).toBe(loadedOne);
+  expect(transferWarehouseBox(loadedOne, "load")).toBe(loadedOne);
+  const returned = transferWarehouseBox(loadedOne, "unload");
+  expect(returned).toMatchObject({
+    cargo: 1,
+    warehouse: 2,
+    minute: loadedOne.minute,
+  });
+  expect(transferWarehouseBox(returned, "unload")).toBe(returned);
+  expect(transferWarehouseBox(returned, "load")).toEqual(loadedOne);
 
   shift = applyStopAction(visit(loadedOne, "tamara"), "deliver-one");
   shift = applyStopAction(visit(shift, "lera"), "deliver-one");
-  shift = applyStopAction(visit(shift, "warehouse"), "load");
-  expect(shift).toMatchObject({ cargo: 1, warehouse: 0 });
-  expect(action(shift, "load")?.disabledReason).toBe(
-    "На складе больше нет коробок.",
+  expect(transferWarehouseBox(shift, "unload")).toBe(shift);
+  const backAtWarehouse = visit(shift, "warehouse");
+  expect(
+    warehouseTransferOptions(backAtWarehouse, "unload").disabledReason,
+  ).toBe("В багажнике нет коробок.");
+  shift = transferWarehouseBox(backAtWarehouse, "load");
+  expect(shift).toMatchObject({
+    cargo: 1,
+    warehouse: 0,
+    minute: backAtWarehouse.minute + 4,
+  });
+  expect(warehouseTransferOptions(shift, "load").disabledReason).toBe(
+    "На складе нет коробок.",
   );
-  expect(applyStopAction(shift, "load")).toBe(shift);
+  expect(transferWarehouseBox(shift, "load")).toBe(shift);
+});
+
+test("две коробки на складе занимают четыре минуты за визит, даже если первую выгрузили", () => {
+  let shift = applyStopAction(visit(createShift(), "pavel"), "deliver-one");
+  shift = applyStopAction(visit(shift, "tamara"), "deliver-one");
+  const atWarehouse = visit(shift, "warehouse");
+  const loadOne = transferWarehouseBox(atWarehouse, "load");
+  expect(loadOne).toMatchObject({
+    cargo: 1,
+    warehouse: 1,
+    minute: atWarehouse.minute + 4,
+  });
+  const loadBoth = transferWarehouseBox(loadOne, "load");
+  expect(loadBoth).toMatchObject({
+    cargo: 2,
+    warehouse: 0,
+    minute: loadOne.minute,
+  });
+
+  const nextVisit = visit(visit(loadBoth, "store"), "warehouse");
+  expect(warehouseTransferOptions(nextVisit, "unload").minutes).toBe(4);
+  const unloadOne = transferWarehouseBox(nextVisit, "unload");
+  expect(unloadOne).toMatchObject({
+    cargo: 1,
+    warehouse: 1,
+    minute: nextVisit.minute + 4,
+  });
+  expect(transferWarehouseBox(unloadOne, "load")).toMatchObject({
+    cargo: 2,
+    warehouse: 0,
+    minute: unloadOne.minute,
+  });
+  expect(progress(unloadOne)).toEqual(progress(shift));
+  expect(unloadOne.store).toBe(shift.store);
+});
+
+test("перенос коробки доступен только на складе и до окончания смены", () => {
+  const delivered = applyStopAction(
+    visit(createShift(), "pavel"),
+    "deliver-one",
+  );
+  const driving = leaveStop(delivered, "warehouse");
+  expect(transferWarehouseBox(driving, "load")).toBe(driving);
+
+  const tooLate = visit(delivered, "warehouse", shiftEnd - 3.99);
+  expect(warehouseTransferOptions(tooLate, "load").disabledReason).toMatch(
+    /после конца смены/,
+  );
+  expect(transferWarehouseBox(tooLate, "load")).toBe(tooLate);
+
+  const justFits = visit(delivered, "warehouse", shiftEnd - 4);
+  const ended = transferWarehouseBox(justFits, "load");
+  expect(ended).toMatchObject({
+    cargo: 2,
+    warehouse: 1,
+    minute: shiftEnd,
+    endReason: "time",
+  });
+  expect(transferWarehouseBox(ended, "unload")).toBe(ended);
 });
 
 test("магазин отдаёт всю пару один раз и только в пустой кузов", () => {
@@ -287,7 +370,8 @@ test("последняя передача закрывает всю смену, 
   let shift = createShift();
   shift = applyStopAction(visit(shift, "pavel"), "deliver-one");
   shift = applyStopAction(visit(shift, "tamara"), "deliver-one");
-  shift = applyStopAction(visit(shift, "warehouse"), "load");
+  shift = transferWarehouseBox(visit(shift, "warehouse"), "load");
+  shift = transferWarehouseBox(shift, "load");
   shift = applyStopAction(visit(shift, "lera"), "deliver-one");
   shift = applyStopAction(visit(shift, "ruslan"), "walk");
   shift = applyStopAction(visit(shift, "store"), "load");

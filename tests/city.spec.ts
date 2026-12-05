@@ -118,7 +118,7 @@ test("Стоп фиксирует частичное время и позвол�
   await page.goto("/");
   await chooseStop(page, "pavel");
   const time = page.locator("#city-time");
-  const status = page.getByRole("status");
+  const status = page.locator("#scene-status");
   const depart = page.getByRole("button", { name: "Поехать" });
   const stop = page.getByRole("button", { name: "Стоп", exact: true });
   const progress = page.locator("#drive-progress");
@@ -148,6 +148,7 @@ test("Стоп фиксирует частичное время и позвол�
   await page.emulateMedia({ reducedMotion: "reduce" });
   await depart.tap();
   await expect(status).toHaveText("Прибыли · Склад X5");
+  await expect(page.locator("#warehouse-dialog")).toBeVisible();
   await expect(time).toHaveAttribute("datetime", eta);
   expect(errors).toEqual([]);
 });

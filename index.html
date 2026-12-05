@@ -124,7 +124,19 @@
             aria-labelledby="stop-title"
             hidden
           >
+            <p id="stop-here" class="stop-here">Вы здесь</p>
             <h2 id="stop-title" tabindex="-1">Остановка</h2>
+            <button
+              type="button"
+              id="open-warehouse"
+              aria-haspopup="dialog"
+              aria-controls="warehouse-dialog"
+              title="Управление коробками"
+              hidden
+            >
+              Склад X5
+              <span class="warehouse-open-icon" aria-hidden="true"></span>
+            </button>
             <p id="stop-details"></p>
             <div id="stop-commands" class="stop-commands"></div>
           </section>
@@ -173,6 +185,87 @@
         </button>
       </section>
     </aside>
+
+    <dialog
+      id="warehouse-dialog"
+      class="warehouse-dialog"
+      aria-labelledby="warehouse-title"
+      aria-describedby="warehouse-hint"
+    >
+      <header class="warehouse-heading">
+        <h2 id="warehouse-title">Склад X5</h2>
+        <button
+          type="button"
+          id="close-warehouse"
+          class="icon-button"
+          aria-label="Закрыть склад"
+          autofocus
+        >
+          <span class="icon-close" aria-hidden="true"></span>
+        </button>
+      </header>
+      <div class="warehouse-board">
+        <section
+          class="warehouse-zone"
+          data-warehouse-zone="warehouse"
+          aria-labelledby="warehouse-stock-title"
+        >
+          <span class="warehouse-emblem" aria-hidden="true"><i></i></span>
+          <h3 id="warehouse-stock-title">Склад</h3>
+          <span id="warehouse-stock-count" class="warehouse-count"></span>
+          <div class="warehouse-slots" aria-hidden="true">
+            <div class="warehouse-slot" data-warehouse-slot>
+              <span class="warehouse-box"></span>
+            </div>
+            <div class="warehouse-slot" data-warehouse-slot>
+              <span class="warehouse-box"></span>
+            </div>
+          </div>
+        </section>
+        <div class="warehouse-arrows">
+          <button
+            type="button"
+            id="warehouse-load"
+            class="icon-button primary-button"
+            aria-label="Переложить коробку в багажник"
+          >
+            <span class="warehouse-arrow" aria-hidden="true"></span>
+          </button>
+          <button
+            type="button"
+            id="warehouse-unload"
+            class="icon-button"
+            aria-label="Вернуть коробку на склад"
+          >
+            <span class="warehouse-arrow" aria-hidden="true"></span>
+          </button>
+        </div>
+        <section
+          class="warehouse-zone"
+          data-warehouse-zone="cargo"
+          aria-labelledby="warehouse-cargo-title"
+        >
+          <span
+            class="warehouse-emblem warehouse-emblem--cargo"
+            aria-hidden="true"
+            ><i></i></span
+          >
+          <h3 id="warehouse-cargo-title">Багажник</h3>
+          <span id="warehouse-cargo-count" class="warehouse-count"></span>
+          <div class="warehouse-slots" aria-hidden="true">
+            <div class="warehouse-slot" data-warehouse-slot>
+              <span class="warehouse-box"></span>
+            </div>
+            <div class="warehouse-slot" data-warehouse-slot>
+              <span class="warehouse-box"></span>
+            </div>
+          </div>
+        </section>
+      </div>
+      <p id="warehouse-hint">Перетащите коробку или нажмите стрелку.</p>
+      <p id="warehouse-transfer-cost"></p>
+      <p id="warehouse-status" role="status" aria-atomic="true"></p>
+    </dialog>
 
     <dialog
       id="order-dialog"

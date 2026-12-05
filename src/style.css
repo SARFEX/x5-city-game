@@ -300,7 +300,8 @@ button:disabled {
 .trip-panel,
 .shift-results,
 .shift-dialog,
-.route-dialog {
+.route-dialog,
+.warehouse-dialog {
   box-sizing: border-box;
   border: 1px solid var(--line);
   border-radius: 1.25rem;
@@ -339,9 +340,11 @@ button:disabled {
 }
 .trip-heading h2,
 .stop-panel h2,
+#open-warehouse,
 .shift-results h2,
 .shift-dialog h2,
-.sheet-heading h2 {
+.sheet-heading h2,
+.warehouse-heading h2 {
   margin: 0;
   font-size: clamp(1.13rem, 4.6vw, 1.5rem);
   letter-spacing: -0.025em;
@@ -386,11 +389,40 @@ button:disabled {
   overflow: hidden;
   clip-path: inset(50%);
 }
+.stop-here {
+  margin: 0 0 0.2rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 750;
+  line-height: 1.2;
+}
+#open-warehouse {
+  align-items: center;
+  gap: 0.5rem;
+  margin-block: -0.5rem;
+  padding: 0;
+  background: transparent;
+  font-weight: 780;
+  text-align: start;
+}
+#open-warehouse:not([hidden]) {
+  display: flex;
+}
+.warehouse-open-icon {
+  inline-size: 0.43rem;
+  block-size: 0.43rem;
+  border: solid var(--muted);
+  border-width: 1.5px 1.5px 0 0;
+  rotate: 45deg;
+}
 #stop-details {
   margin: 0.35rem 0 0;
   color: var(--muted);
   font-size: 0.83rem;
   line-height: 1.35;
+}
+#stop-details:empty {
+  display: none;
 }
 #stop-preview {
   box-sizing: border-box;
@@ -453,7 +485,7 @@ button:disabled {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.stop-commands {
+.stop-commands:not(:empty) {
   display: grid;
   gap: 0.35rem;
   margin-block-start: 0.5rem;
@@ -482,7 +514,9 @@ button:disabled {
 .trip-buttons button {
   flex: 1 1 0;
 }
-.trip-panel[data-mode="idle"] #orders-toggle {
+.trip-panel[data-mode="idle"] #orders-toggle,
+.trip-panel[data-mode="stop"]:has(#open-warehouse:not([hidden]))
+  #orders-toggle {
   background: var(--action);
   color: #fffefa;
 }
@@ -531,6 +565,239 @@ button:disabled {
 
 dialog::backdrop {
   background: #142a246e;
+}
+.warehouse-dialog {
+  --warehouse-left: max(0.65rem, env(safe-area-inset-left));
+  --warehouse-right: max(0.65rem, env(safe-area-inset-right));
+  --warehouse-top: max(0.65rem, env(safe-area-inset-top));
+  --warehouse-bottom: max(0.65rem, env(safe-area-inset-bottom));
+  position: fixed;
+  inset: var(--warehouse-top) var(--warehouse-right) var(--warehouse-bottom)
+    var(--warehouse-left);
+  inline-size: min(
+    27rem,
+    calc(100% - var(--warehouse-left) - var(--warehouse-right))
+  );
+  max-inline-size: none;
+  max-block-size: calc(100dvh - var(--warehouse-top) - var(--warehouse-bottom));
+  margin: auto;
+  padding: clamp(0.65rem, 3.2vw, 1rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.warehouse-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  margin-block-end: 0.65rem;
+}
+.warehouse-board {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(0.25rem, 1.8vw, 0.6rem);
+}
+.warehouse-zone {
+  display: grid;
+  justify-items: center;
+  min-inline-size: 0;
+  padding: 0.55rem clamp(0.27rem, 2vw, 0.65rem);
+  border: 1px solid #d5dacb;
+  border-radius: 0.9rem;
+  background: #e9eee2;
+}
+.warehouse-zone[data-warehouse-zone="cargo"] {
+  border-color: #e4d8c8;
+  background: #f0e7dc;
+}
+.warehouse-zone h3 {
+  margin: 0.24rem 0 0;
+  font-size: 0.94rem;
+  font-weight: 820;
+  line-height: 1.13;
+}
+.warehouse-count {
+  margin-block-start: 0.18rem;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.warehouse-emblem {
+  position: relative;
+  inline-size: 3.2rem;
+  block-size: 2.45rem;
+  color: var(--green);
+}
+.warehouse-emblem::before,
+.warehouse-emblem::after {
+  position: absolute;
+  content: "";
+}
+.warehouse-emblem::before {
+  inset: 0.6rem 0 0.1rem;
+  border: 2px solid currentColor;
+  border-radius: 0.35rem 0.35rem 0.18rem 0.18rem;
+  background: #fdfcf4;
+}
+.warehouse-emblem::after {
+  inset: 0.1rem -0.1rem auto;
+  block-size: 0.9rem;
+  clip-path: polygon(50% 0, 100% 67%, 100% 100%, 0 100%, 0 67%);
+  background: currentColor;
+}
+.warehouse-emblem i {
+  position: absolute;
+  inset: 1.12rem 0.75rem 0.23rem;
+  border: 1px solid #527b58;
+  border-radius: 0.15rem 0.15rem 0 0;
+  background: repeating-linear-gradient(#d5e0ca 0 3px, #a4baa1 3px 4px);
+}
+.warehouse-emblem--cargo::before {
+  inset: 0.25rem 0.13rem 0.22rem;
+  border-radius: 45% 45% 0.42rem 0.42rem / 30% 30% 0.42rem 0.42rem;
+  background: #fffdf6;
+}
+.warehouse-emblem--cargo::after {
+  inset: auto 0.55rem 0.06rem;
+  block-size: 0.39rem;
+  clip-path: none;
+  background: linear-gradient(
+    90deg,
+    #29352b 20%,
+    transparent 20% 80%,
+    #29352b 80%
+  );
+  border-radius: 0.15rem;
+}
+.warehouse-emblem--cargo i {
+  inset: 0.54rem 0.52rem 0.64rem;
+  border: 2px solid #aebea8;
+  border-radius: 0.4rem 0.4rem 0.2rem 0.2rem;
+  background: #36493e;
+  box-shadow:
+    -0.34rem 0.53rem 0 -0.35rem var(--action),
+    0.34rem 0.53rem 0 -0.35rem var(--action);
+}
+.warehouse-slots {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.25rem;
+  inline-size: 100%;
+  margin-block-start: 0.5rem;
+}
+.warehouse-slot {
+  display: grid;
+  place-items: center;
+  block-size: clamp(2.75rem, 13vw, 3.6rem);
+  border: 1px dashed #82917e;
+  border-radius: 0.48rem;
+  background: #fffdf64d;
+  user-select: none;
+}
+.warehouse-slot.is-filled {
+  border-color: #c1ae92;
+  border-style: solid;
+  background: #fffaf0;
+}
+.warehouse-zone.can-transfer .warehouse-slot.is-filled {
+  cursor: grab;
+  touch-action: none;
+}
+.warehouse-zone.can-transfer .warehouse-slot.is-filled.is-drag-source {
+  opacity: 0.45;
+  cursor: grabbing;
+}
+.warehouse-zone.is-drop-target {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+.warehouse-zone.is-drop-target .warehouse-slot:not(.is-filled) {
+  border-color: var(--green);
+  background: #f0f7e9;
+}
+.warehouse-zone .warehouse-slot.is-drop-hover {
+  border-style: solid;
+  background: #d3ebce;
+}
+.warehouse-box,
+.warehouse-drag-ghost {
+  box-sizing: border-box;
+  inline-size: min(76%, 2.325rem);
+  block-size: clamp(1.48rem, 6vw, 2rem);
+  border: 1.5px solid #845a31;
+  border-radius: 0.23rem;
+  background: linear-gradient(135deg, #edbf86 55%, #dda366 55%);
+  pointer-events: none;
+}
+.warehouse-box {
+  position: relative;
+  visibility: hidden;
+}
+.warehouse-slot.is-filled .warehouse-box {
+  visibility: visible;
+}
+.warehouse-box::before,
+.warehouse-drag-ghost::before {
+  position: absolute;
+  inset: 0 0 auto;
+  inline-size: 0.38rem;
+  block-size: 43%;
+  margin-inline: auto;
+  background: #f9dca8;
+  content: "";
+}
+.warehouse-drag-ghost {
+  position: fixed;
+  z-index: 1;
+  inline-size: 2.325rem;
+  box-shadow: 0 4px 10px #29352b59;
+  transform: translate(-50%, calc(-50% - 1.1rem));
+}
+.warehouse-arrows {
+  display: grid;
+  gap: 0.4rem;
+}
+.warehouse-arrow {
+  position: relative;
+  inline-size: 0.95rem;
+  block-size: 2px;
+  border-radius: 1px;
+  background: currentColor;
+}
+.warehouse-arrow::after {
+  position: absolute;
+  inset: 50% 0 auto auto;
+  inline-size: 0.42rem;
+  block-size: 0.42rem;
+  border: solid currentColor;
+  border-width: 2px 2px 0 0;
+  transform: translateY(-50%) rotate(45deg);
+  content: "";
+}
+#warehouse-unload .warehouse-arrow {
+  rotate: 180deg;
+}
+#warehouse-hint,
+#warehouse-transfer-cost,
+#warehouse-status {
+  margin: 0.55rem 0 0;
+  text-align: center;
+  font-size: 0.78rem;
+  line-height: 1.25;
+}
+#warehouse-hint {
+  color: var(--muted);
+}
+#warehouse-transfer-cost {
+  margin-block-start: 0.25rem;
+  color: var(--muted);
+  font-weight: 740;
+}
+#warehouse-status {
+  min-block-size: 1.2em;
+  font-weight: 760;
 }
 .route-dialog {
   --sheet-left: max(var(--hud-gap), env(safe-area-inset-left));

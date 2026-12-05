@@ -1,4 +1,10 @@
-import { expect, type Page, test } from "@playwright/test";
+import {
+  type CDPSession,
+  expect,
+  type Locator,
+  type Page,
+  test,
+} from "@playwright/test";
 import type { StopId } from "../src/game/shift";
 import { chooseStop } from "./city-controls";
 
@@ -22,6 +28,49 @@ async function action(page: Page, name: RegExp) {
   await page.locator("#stop-commands").getByRole("button", { name }).click();
 }
 
+async function loadWarehouse(page: Page, count: number) {
+  const dialog = page.locator("#warehouse-dialog");
+  await expect(dialog).toBeVisible();
+  for (let box = 0; box < count; box++) {
+    await dialog.locator("#warehouse-load").click();
+  }
+  await expect(dialog.locator("#warehouse-cargo-count")).toHaveText("2 из 2");
+  await dialog.locator("#close-warehouse").click();
+}
+
+async function dragBox(touch: CDPSession, from: Locator, to: Locator) {
+  const source = await from.boundingBox();
+  const target = await to.boundingBox();
+  if (!source || !target) throw new Error("Ячейки склада должны быть видны");
+  const center = ({ x, y, width, height }: typeof source) => ({
+    x: x + width / 2,
+    y: y + height / 2,
+  });
+  const start = center(source);
+  const end = center(target);
+  await touch.send("Input.dispatchTouchEvent", {
+    type: "touchStart",
+    touchPoints: [{ ...start, id: 1 }],
+  });
+  for (const fraction of [0.25, 0.5, 0.75, 1]) {
+    await touch.send("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      touchPoints: [
+        {
+          x: start.x + (end.x - start.x) * fraction,
+          y: start.y + (end.y - start.y) * fraction,
+          id: 1,
+        },
+      ],
+    });
+  }
+  await expect(from.page().locator(".warehouse-drag-ghost")).toBeVisible();
+  await touch.send("Input.dispatchTouchEvent", {
+    type: "touchEnd",
+    touchPoints: [],
+  });
+}
+
 test("заказы, складская догрузка и частичный итог работают без лишнего расхода времени", async ({
   page,
 }) => {
@@ -30,9 +79,19 @@ test("заказы, складская догрузка и частичный и
   await expect(page.locator("#cargo-count")).toHaveText("2 из 2");
   await expect(page.locator(".cargo-slot.is-filled")).toHaveCount(2);
   await expect(page.locator(".city-progress")).toContainText("Заказы");
+  const warehouse = page.locator("#warehouse-dialog");
+  const warehouseTitle = page.locator("#open-warehouse");
+  await expect(warehouse).toBeHidden();
+  await expect(page.locator("#stop-here")).toHaveText("Вы здесь");
   await chooseStop(page, "warehouse");
-  await expect(page.locator("#stop-details")).toContainText("На складе 2 из 2");
-  await expect(page.getByRole("button", { name: /^Загрузить/ })).toBeDisabled();
+  await expect(warehouse).toBeVisible();
+  await expect(warehouse.locator("#warehouse-stock-count")).toHaveText(
+    "2 из 2",
+  );
+  await expect(warehouse.locator("#warehouse-load")).toBeDisabled();
+  await expect(warehouse.locator("#warehouse-unload")).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await expect(warehouseTitle).toBeFocused();
 
   const toggle = page.getByRole("button", { name: "Куда едем?" });
   await toggle.press("Enter");
@@ -78,12 +137,42 @@ test("заказы, складская догрузка и частичный и
   await expect(page.locator(".cargo-slot.is-filled")).toHaveCount(1);
   await expect(page.locator("#order-progress")).toHaveText("1/5");
   await travel(page, "warehouse");
-  await action(page, /^Загрузить коробку · 4 мин/);
-  await expect(page.locator("#stop-details")).toContainText("На складе 1 из 2");
-  await expect(page.locator("#cargo-count")).toHaveText("2 из 2");
-  await expect(page.getByRole("button", { name: /^Загрузить/ })).toBeDisabled();
+  await expect(warehouse).toBeVisible();
+  const shelfSlots = warehouse.locator(
+    '[data-warehouse-zone="warehouse"] [data-warehouse-slot]',
+  );
+  const trunk = warehouse.locator('[data-warehouse-zone="cargo"]');
+  const filledTrunkSlot = trunk.locator("[data-warehouse-slot].is-filled");
+  const emptyTrunkSlot = trunk.locator("[data-warehouse-slot]:not(.is-filled)");
+  const arrivalTime = (await time.getAttribute("datetime")) ?? "";
+  const afterTransfer = new Date(`2000-01-01T${arrivalTime}Z`);
+  afterTransfer.setUTCMinutes(afterTransfer.getUTCMinutes() + 4);
+  const stockTime = afterTransfer.toISOString().slice(11, 19);
 
-  const stockTime = await time.getAttribute("datetime");
+  const touch = await page.context().newCDPSession(page);
+  await dragBox(touch, shelfSlots.last(), filledTrunkSlot);
+  await expect(time).toHaveAttribute("datetime", arrivalTime);
+  await expect(warehouse.locator("#warehouse-stock-count")).toHaveText(
+    "2 из 2",
+  );
+  await dragBox(touch, shelfSlots.last(), emptyTrunkSlot);
+  await expect(time).toHaveAttribute("datetime", stockTime);
+  await touch.detach();
+  await expect(warehouse.locator("#warehouse-stock-count")).toHaveText(
+    "1 из 2",
+  );
+  await expect(page.locator("#cargo-count")).toHaveText("2 из 2");
+  await expect(warehouse.locator("#warehouse-load")).toBeDisabled();
+  await warehouse.locator("#warehouse-unload").press("Enter");
+  await expect(page.locator("#cargo-count")).toHaveText("1 из 2");
+  await warehouse.locator("#close-warehouse").click();
+  await expect(warehouse).toBeHidden();
+  await expect(page.locator("#stop-details")).toBeHidden();
+  await expect(warehouseTitle).toBeVisible();
+  await warehouseTitle.click();
+  await loadWarehouse(page, 1);
+  await expect(time).toHaveAttribute("datetime", stockTime);
+
   const finish = page.getByRole("button", { name: "Завершить смену" });
   const dialog = page.getByRole("dialog", { name: "Завершить смену?" });
   await expect(finish).toBeHidden();
@@ -120,11 +209,7 @@ test("две передачи Оксане за разные визиты зак
   await travel(page, "pavel");
   await action(page, handOff);
   await travel(page, "warehouse");
-  await action(page, /^Загрузить коробки/);
-  await expect(page.getByText("На складе больше нет коробок.")).toHaveCSS(
-    "font-size",
-    "15px",
-  );
+  await loadWarehouse(page, 2);
   await travel(page, "tamara");
   await action(page, handOff);
   await travel(page, "oksana");
@@ -203,7 +288,7 @@ test("объезд у Руслана даёт бонус после выдачи
   await action(page, /^Передать две коробки/);
   await expect(page.locator("#box-progress")).toHaveText("4/6");
   await travel(page, "warehouse");
-  await action(page, /^Загрузить коробки/);
+  await loadWarehouse(page, 2);
   await travel(page, "lera");
   await action(page, handOff);
   await travel(page, "pavel");

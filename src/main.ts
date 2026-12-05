@@ -25,6 +25,7 @@ import {
   getStopActions,
   leaveStop,
   stopOnRoad as recordRoadStop,
+  transferWarehouseBox,
 } from "./game/shift";
 import {
   createShiftHud,
@@ -34,6 +35,7 @@ import {
   formatTime,
   stopPreview,
 } from "./game/shift-hud";
+import { createWarehouseDialog } from "./game/warehouse-dialog";
 import "./style.css";
 
 interface Trip {
@@ -75,6 +77,7 @@ const drivePercent = element("#drive-percent");
 const retry = element<HTMLButtonElement>("#retry");
 const roads = element<HTMLInputElement>("#show-roads");
 const roadToggle = element(".road-toggle");
+const warehouseTitle = element<HTMLButtonElement>("#open-warehouse");
 
 let parking = warehouse.parking;
 let roadside: { trip: Trip; stop: DriveStop; graphOffset: number } | null =
@@ -82,6 +85,20 @@ let roadside: { trip: Trip; stop: DriveStop; graphOffset: number } | null =
 let shift = createShift();
 let preview: Trip | null = null;
 let inProgress: Trip | null = null;
+
+const warehouseDialog = createWarehouseDialog((direction) => {
+  const next = transferWarehouseBox(shift, direction);
+  if (next === shift) return;
+  shift = next;
+  renderShift();
+});
+
+function openWarehouse() {
+  if (shift.at !== "warehouse" || shift.endReason) return;
+  menu.open = false;
+  warehouseTitle.focus({ preventScroll: true });
+  warehouseDialog.open(shift);
+}
 
 const cityStops = new Map<string, CityStop>(
   stops.map((stop) => [stop.id, stop]),
@@ -173,6 +190,7 @@ function selectStop(stop: CityStop, focus = false) {
     scene.showRoute(null);
     status.value = `Машина здесь · ${stop.label}`;
     showCurrentStop(stop, focus);
+    if (stop.id === "warehouse") openWarehouse();
     return;
   }
 
@@ -228,6 +246,7 @@ function updateClock(value: number) {
 
 function renderShift() {
   updateClock(shift.minute);
+  warehouseDialog.render(shift);
   hud.render(shift, Boolean(inProgress));
   tripPanel.hidden = Boolean(shift.endReason);
   findCar.hidden = Boolean(shift.endReason);
@@ -252,7 +271,10 @@ function arrive(trip: Trip) {
   carLocation.textContent = trip.destination.label;
   status.value = `Прибыли · ${trip.destination.label}`;
   finishTrip();
-  if (!shift.endReason) showCurrentStop(trip.destination, true);
+  if (!shift.endReason) {
+    showCurrentStop(trip.destination, true);
+    if (trip.destination.id === "warehouse") openWarehouse();
+  }
 }
 
 function stopOnRoad(trip: Trip, stop: DriveStop) {
@@ -309,7 +331,7 @@ const hud = createShiftHud({
     scene.restartTraffic();
     carLocation.textContent = warehouse.label;
     status.value = "";
-    showTripPanel("idle", warehouse.label);
+    showCurrentStop(warehouse);
     renderShift();
     ordersButton.focus({ preventScroll: true });
   },
@@ -327,7 +349,7 @@ const scene = new CityScene({
     carLocation.textContent = warehouse.label;
     status.value = "";
     header.hidden = false;
-    showTripPanel("idle", warehouse.label);
+    showCurrentStop(warehouse);
     renderShift();
     scene.setRoadsVisible(roads.checked);
   },
@@ -344,6 +366,7 @@ element("#zoom-in").addEventListener("click", () => scene.zoomBy(1.25));
 element("#zoom-out").addEventListener("click", () => scene.zoomBy(0.8));
 findCar.addEventListener("click", () => scene.focusCar());
 retry.addEventListener("click", () => location.reload());
+warehouseTitle.addEventListener("click", openWarehouse);
 
 document.addEventListener("pointerdown", (event) => {
   if (

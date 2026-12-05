@@ -41,9 +41,7 @@ export function stopPreview(
   eta: number,
   compact = false,
 ) {
-  if (stop.id === "warehouse") {
-    return `На складе ${shift.warehouse} из 2 · Свободно мест ${cargoCapacity - shift.cargo}`;
-  }
+  if (stop.id === "warehouse") return "";
   if (stop.id === "store") {
     if (!shift.store) return "Партия из магазина уже получена.";
     return shift.cargo
@@ -86,6 +84,7 @@ export function createShiftHud(handlers: {
   const supplies = element("#supply-list");
   const panel = element("#stop-panel");
   const title = element("#stop-title");
+  const warehouseTitle = element<HTMLButtonElement>("#open-warehouse");
   const details = element("#stop-details");
   const commands = element("#stop-commands");
   const finish = element<HTMLButtonElement>("#finish-shift");
@@ -227,7 +226,14 @@ export function createShiftHud(handlers: {
   ) {
     panel.hidden = !stop || !service;
     if (!stop || !service) return;
+    const atWarehouse = stop.id === "warehouse";
     title.textContent = stop.label;
+    title.hidden = atWarehouse;
+    warehouseTitle.hidden = !atWarehouse;
+    panel.setAttribute(
+      "aria-labelledby",
+      atWarehouse ? "open-warehouse" : "stop-title",
+    );
     const bonus = service.bonusPreview;
     const text = bonus
       ? `До выдачи в «Пятёрочке» · Пешком ${formatDuration(bonus.walk)} · Объезд ${formatDuration(bonus.drive)}. Заберите коробки следующим рейсом для +1.`
@@ -266,7 +272,9 @@ export function createShiftHud(handlers: {
       }
       commands.append(row);
     }
-    if (focus) title.focus({ preventScroll: true });
+    if (focus) {
+      (atWarehouse ? warehouseTitle : title).focus({ preventScroll: true });
+    }
   }
 
   return { render, showStop, closeOrders };
