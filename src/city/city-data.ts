@@ -9,8 +9,8 @@ import carUrl from "./assets/car-player-x5-360.webp";
 import redCarUrl from "./assets/car-red-360.webp";
 import whiteCarUrl from "./assets/car-white-360.webp";
 import taxiUrl from "./assets/car-yellow-taxi-360.webp";
-import mapUrl from "./assets/map.webp";
-import overlayUrl from "./assets/map-overlay.webp";
+import mapUrl from "./assets/map-hd.webp";
+import overlayMaskUrl from "./assets/map-hd-occlusion.png";
 import roadNetwork from "./assets/road-network.json";
 import type { Parking, Point } from "./navigation";
 
@@ -32,7 +32,7 @@ export interface CityStop {
   parking: Parking;
 }
 
-export const cityAssets = { mapUrl, overlayUrl, carUrl };
+export const cityAssets = { mapUrl, overlayMaskUrl, carUrl };
 export const trafficCarUrls = [
   blueCarUrl,
   darkgrayCarUrl,

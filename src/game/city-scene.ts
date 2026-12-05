@@ -60,6 +60,7 @@ interface CanvasPointer {
 
 const mapKey = "city-map";
 const overlayKey = "city-overlay";
+const overlayMaskKey = "city-overlay-mask";
 const carKey = "city-car";
 const trafficAtlases = trafficCarUrls.map((url, index) => ({
   key: `traffic-car-${index}`,
@@ -144,14 +145,18 @@ export class CityScene extends Phaser.Scene {
 
   preload() {
     this.load.image(mapKey, cityAssets.mapUrl);
-    this.load.image(overlayKey, cityAssets.overlayUrl);
+    if (!this.textures.exists(overlayKey)) {
+      this.load.image(overlayMaskKey, cityAssets.overlayMaskUrl);
+    }
     this.load.image(carKey, cityAssets.carUrl);
     for (const { key, url } of trafficAtlases) this.load.image(key, url);
   }
 
   create() {
     if (
-      ![mapKey, overlayKey, carKey].every((key) => this.textures.exists(key))
+      !this.textures.exists(mapKey) ||
+      !this.textures.exists(carKey) ||
+      !this.createOverlay()
     ) {
       this.options.onLoadError();
       return;
@@ -224,6 +229,36 @@ export class CityScene extends Phaser.Scene {
     this.updateCamera(0, true);
     this.attachControls();
     this.options.onReady();
+  }
+
+  private createOverlay(): boolean {
+    if (this.textures.exists(overlayKey)) return true;
+    if (!this.textures.exists(overlayMaskKey)) return false;
+
+    const map = this.textures.get(mapKey).getSourceImage();
+    const mask = this.textures.get(overlayMaskKey).getSourceImage();
+    if (
+      !(map instanceof HTMLImageElement) ||
+      !(mask instanceof HTMLImageElement) ||
+      map.naturalWidth !== mask.naturalWidth ||
+      map.naturalHeight !== mask.naturalHeight
+    )
+      return false;
+
+    const canvas = document.createElement("canvas");
+    canvas.width = map.naturalWidth;
+    canvas.height = map.naturalHeight;
+    const context = canvas.getContext("2d");
+    if (!context) return false;
+
+    context.drawImage(map, 0, 0);
+    context.globalCompositeOperation = "destination-in";
+    context.drawImage(mask, 0, 0);
+    const overlay = this.textures.create(overlayKey, canvas);
+    if (!overlay) return false;
+    overlay.add("__BASE", 0, 0, 0, canvas.width, canvas.height);
+    this.textures.remove(overlayMaskKey);
+    return true;
   }
 
   update(_time: number, delta: number) {
