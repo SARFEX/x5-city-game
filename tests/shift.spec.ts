@@ -258,7 +258,7 @@ test("две передачи Оксане за разные визиты зак
   );
   await expect(page.locator("#city-time")).toHaveAttribute(
     "datetime",
-    "18:29:12",
+    "18:27:52",
   );
 });
 
@@ -306,5 +306,5 @@ test("объезд у Руслана даёт бонус после выдачи
   await expect(page.locator("#result-summary")).toContainText(
     "+1 · Попутный забор",
   );
-  await expect(page.locator("#city-time")).toHaveText("18:22");
+  await expect(page.locator("#city-time")).toHaveText("18:20");
 });

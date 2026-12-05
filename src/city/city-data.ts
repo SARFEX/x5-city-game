@@ -63,7 +63,7 @@ export const firstDestination: CityStop = {
   id: "pavel",
   label: "Павел Ильич",
   position: { x: 297, y: 285 },
-  parking: { edgeId: "emx5y8u7e2ihkn", t: 0.88 },
+  parking: { edgeId: "emxaq3a2b537zd", t: 0.98 },
 };
 
 export const ruslanAlternateParking: Parking = {
@@ -77,7 +77,7 @@ export const stops: readonly CityStop[] = [
     id: "store",
     label: "Пятёрочка",
     position: { x: 741, y: 902 },
-    parking: { edgeId: "emx5ycko3kvypz", t: 0.87 },
+    parking: { edgeId: "emxaq6uaut789a", t: 0.585 },
   },
   {
     id: "oksana",
@@ -89,7 +89,7 @@ export const stops: readonly CityStop[] = [
     id: "tamara",
     label: "Тамара",
     position: { x: 653, y: 622 },
-    parking: { edgeId: "emx5ymztba818c", t: 0.56 },
+    parking: { edgeId: "emxapuc134p5pr", t: 0.22 },
   },
   {
     id: "lera",
@@ -101,7 +101,7 @@ export const stops: readonly CityStop[] = [
     id: "ruslan",
     label: "Руслан",
     position: { x: 153, y: 488 },
-    parking: { edgeId: "emx5y4ttr9pr5s", t: 0.85 },
+    parking: { edgeId: "emx5y4ttr9pr5s", t: 0.8 },
   },
   firstDestination,
 ];

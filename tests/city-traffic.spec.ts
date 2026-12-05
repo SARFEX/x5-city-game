@@ -281,12 +281,12 @@ test("встречная машина уступает игроку, пока н
 
 const parking = {
   warehouse: { edgeId: "emx5ydes5pziq7", t: 0.28 },
-  pavel: { edgeId: "emx5y8u7e2ihkn", t: 0.88 },
-  store: { edgeId: "emx5ycko3kvypz", t: 0.87 },
+  pavel: { edgeId: "emxaq3a2b537zd", t: 0.98 },
+  store: { edgeId: "emxaq6uaut789a", t: 0.585 },
   oksana: { edgeId: "emx5yfrd5pafw0", t: 0.28 },
-  tamara: { edgeId: "emx5ymztba818c", t: 0.56 },
+  tamara: { edgeId: "emxapuc134p5pr", t: 0.22 },
   lera: { edgeId: "emx5zn3y19w68n", t: 0.48 },
-  ruslan: { edgeId: "emx5y4ttr9pr5s", t: 0.85 },
+  ruslan: { edgeId: "emx5y4ttr9pr5s", t: 0.8 },
   detour: { edgeId: "emx5y2qwu6052j", t: 0.25 },
 } satisfies Record<string, Parking>;
 

@@ -14,12 +14,12 @@ const height = 1646;
 const outsideMap = ({ x, y }: Point) => Math.max(-x, x - width, -y, y - height);
 const parking: readonly Parking[] = [
   { edgeId: "emx5ydes5pziq7", t: 0.28 },
-  { edgeId: "emx5y8u7e2ihkn", t: 0.88 },
-  { edgeId: "emx5ycko3kvypz", t: 0.87 },
+  { edgeId: "emxaq3a2b537zd", t: 0.98 },
+  { edgeId: "emxaq6uaut789a", t: 0.585 },
   { edgeId: "emx5yfrd5pafw0", t: 0.28 },
-  { edgeId: "emx5ymztba818c", t: 0.56 },
+  { edgeId: "emxapuc134p5pr", t: 0.22 },
   { edgeId: "emx5zn3y19w68n", t: 0.48 },
-  { edgeId: "emx5y4ttr9pr5s", t: 0.85 },
+  { edgeId: "emx5y4ttr9pr5s", t: 0.8 },
   { edgeId: "emx5y2qwu6052j", t: 0.25 },
 ];
 
@@ -56,13 +56,19 @@ test("сквозной трафик использует разные выезд
   expect(exits.size).toBeGreaterThanOrEqual(8);
 });
 
-test("все магистрали и сквозные дворовые проезды доступны для трафика, парковки свободны", () => {
+test("сквозные магистрали и дворовые проезды доступны для трафика, парковки свободны", () => {
   const used = new Set(routes.flatMap(({ roadIds }) => roadIds));
-  const arterials = graph.roads.filter(({ kind }) => kind === "arterial");
+  // The northern spur at n5 and the disconnected fork near n17 have no through traffic.
+  const northernSpurs = ["emxaq4lfxpyon8", "emxaq9qxvbzhk8"];
+  const arterials = graph.roads.filter(
+    ({ kind, from }) =>
+      kind === "arterial" && !northernSpurs.includes(from.edgeId),
+  );
   const usedLocal = graph.roads.filter(
     ({ kind, from }) => kind === "local" && used.has(from.edgeId),
   );
   expect(arterials.filter(({ from }) => !used.has(from.edgeId))).toEqual([]);
+  for (const id of northernSpurs) expect(used.has(id)).toBe(false);
   expect(usedLocal.length).toBeGreaterThanOrEqual(15);
   for (const { edgeId } of parking) expect(used.has(edgeId)).toBe(false);
 
