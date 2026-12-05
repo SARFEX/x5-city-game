@@ -8,7 +8,7 @@ export interface DrivingRoute extends Route {
   segments: readonly DrivingSegment[];
 }
 
-interface TurnZone {
+export interface TurnZone {
   center: Point;
   maxSetback: number;
 }

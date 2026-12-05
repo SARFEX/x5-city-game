@@ -5,6 +5,7 @@ import {
   cityAssets,
   stops,
   trafficCarUrls,
+  wideTurnZones,
   world,
 } from "../city/city-data";
 import type { DrivingRoute } from "../city/intersections";
@@ -16,6 +17,8 @@ import {
   createMotion,
   nearestCarFrame,
 } from "./city-motion";
+import { cityDepth, planOcclusion } from "./city-occlusion";
+import { createOcclusionAtlas } from "./city-occlusion-atlas";
 import {
   createCityTraffic,
   trafficCarScale,
@@ -64,6 +67,13 @@ interface ZoomFocus {
   viewport: Point;
 }
 
+interface Bounds {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
 const mapKey = "city-map";
 const overlayKey = "city-overlay";
 const overlayMaskKey = "city-overlay-mask";
@@ -80,6 +90,12 @@ const trafficStep = 1 / 60;
 const trafficWarmupSeconds = 8;
 const playerLookahead = 0.26;
 const trafficRestartSeconds = 0.45;
+
+function overlaps(a: Bounds, b: Bounds) {
+  return (
+    a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
+  );
+}
 
 function stroke(
   graphics: Phaser.GameObjects.Graphics,
@@ -131,6 +147,8 @@ export class CityScene extends Phaser.Scene {
   private locatorUntil: number | null = null;
   private roadLines!: Phaser.GameObjects.Graphics;
   private routeLine!: Phaser.GameObjects.Graphics;
+  private overlayBands: { image: Phaser.GameObjects.Image; bounds: Bounds }[] =
+    [];
   private stopMarkers: Phaser.GameObjects.Graphics[] = [];
   private traffic: ReturnType<typeof createCityTraffic> | null = null;
   private trafficKeys: string[] = [];
@@ -157,9 +175,7 @@ export class CityScene extends Phaser.Scene {
 
   preload() {
     this.load.image(mapKey, cityAssets.mapUrl);
-    if (!this.textures.exists(overlayKey)) {
-      this.load.image(overlayMaskKey, cityAssets.overlayMaskUrl);
-    }
+    this.load.image(overlayMaskKey, cityAssets.overlayMaskUrl);
     this.load.image(carKey, cityAssets.carUrl);
     for (const { key, url } of trafficAtlases) this.load.image(key, url);
   }
@@ -204,12 +220,6 @@ export class CityScene extends Phaser.Scene {
     );
     this.moveCar(this.position, 0);
 
-    this.add
-      .image(0, world.overlayOffsetY, overlayKey)
-      .setOrigin(0)
-      .setDisplaySize(world.width, world.height)
-      .setDepth(3);
-
     this.roadLines = this.add.graphics().setDepth(4).setVisible(false);
     for (const road of this.options.roads) {
       this.roadLines.lineStyle(
@@ -240,12 +250,12 @@ export class CityScene extends Phaser.Scene {
     this.cameraDensity = this.scale.displayScale.x;
     this.cameraTarget.zoom = this.minimumZoom() * 1.65;
     this.updateCamera(0, true);
+    this.updateOverlay();
     this.attachControls();
     this.options.onReady();
   }
 
   private createOverlay(): boolean {
-    if (this.textures.exists(overlayKey)) return true;
     if (!this.textures.exists(overlayMaskKey)) return false;
 
     const map = this.textures.get(mapKey).getSourceImage();
@@ -261,15 +271,48 @@ export class CityScene extends Phaser.Scene {
     const canvas = document.createElement("canvas");
     canvas.width = map.naturalWidth;
     canvas.height = map.naturalHeight;
-    const context = canvas.getContext("2d");
+    const context = canvas.getContext("2d", { willReadFrequently: true });
     if (!context) return false;
 
-    context.drawImage(map, 0, 0);
-    context.globalCompositeOperation = "destination-in";
     context.drawImage(mask, 0, 0);
-    const overlay = this.textures.create(overlayKey, canvas);
-    if (!overlay) return false;
-    overlay.add("__BASE", 0, 0, 0, canvas.width, canvas.height);
+    const alpha = context.getImageData(0, 0, canvas.width, canvas.height);
+    const plan = planOcclusion(
+      alpha,
+      world,
+      this.options.roads,
+      wideTurnZones,
+      carFrames,
+    );
+    const frames = createOcclusionAtlas(
+      this.textures,
+      overlayKey,
+      map,
+      alpha,
+      plan,
+    );
+    if (!frames) return false;
+    const scaleX = world.width / canvas.width;
+    const scaleY = world.height / canvas.height;
+    this.overlayBands = frames.map(
+      ({ name, x, y, width, height, groundY }) => ({
+        image: this.add
+          .image(x * scaleX, y * scaleY, overlayKey, name)
+          .setOrigin(0)
+          .setScale(scaleX, scaleY)
+          .setDepth(cityDepth(groundY, world.height)),
+        bounds: {
+          left: x * scaleX,
+          right: (x + width) * scaleX,
+          top: y * scaleY,
+          bottom: (y + height) * scaleY,
+        },
+      }),
+    );
+    if (frames.length) {
+      this.events.once(Phaser.Scenes.Events.SHUTDOWN, () =>
+        this.textures.remove(overlayKey),
+      );
+    }
     this.textures.remove(overlayMaskKey);
     return true;
   }
@@ -288,7 +331,45 @@ export class CityScene extends Phaser.Scene {
       this.updateVehicles(seconds, null);
     }
     this.updateCamera(delta);
+    this.updateOverlay();
     this.drawLocator();
+  }
+
+  private updateOverlay() {
+    const camera = this.cameras.main;
+    const { x, y } = camera.midPoint;
+    const halfWidth = camera.width / (2 * camera.zoom);
+    const halfHeight = camera.height / (2 * camera.zoom);
+    const viewport = {
+      left: x - halfWidth,
+      right: x + halfWidth,
+      top: y - halfHeight,
+      bottom: y + halfHeight,
+    };
+    // Outside vehicles and the route preview, an overlay would redraw identical map pixels.
+    const coversRoute = this.routeLine.alpha > 0;
+    const vehicles = coversRoute
+      ? []
+      : [this.car, ...this.trafficImages.values()].map((car) => {
+          const left = car.x - car.displayOriginX * car.scaleX;
+          const top = car.y - car.displayOriginY * car.scaleY;
+          return {
+            left,
+            right: left + car.displayWidth,
+            top,
+            bottom: top + car.displayHeight,
+            depth: car.depth,
+          };
+        });
+    for (const { image, bounds } of this.overlayBands) {
+      const visible =
+        overlaps(bounds, viewport) &&
+        (coversRoute ||
+          vehicles.some(
+            (car) => car.depth < image.depth && overlaps(bounds, car),
+          ));
+      if (visible !== image.visible) image.setVisible(visible);
+    }
   }
 
   showRoute(route: Route | null) {
@@ -465,11 +546,10 @@ export class CityScene extends Phaser.Scene {
         .setFrame(frameName)
         .setOrigin(frame.pivotX / frame.width, frame.pivotY / frame.height);
     }
-    const depth = Phaser.Math.Clamp(position.y / world.height, 0, 1);
     image
       .setPosition(position.x, position.y)
       .setScale(frame.scale * vehicleScale(position, world.height) * scale)
-      .setDepth(2 + depth * 0.9);
+      .setDepth(cityDepth(position.y, world.height));
   }
 
   private renderTraffic() {

@@ -43,7 +43,7 @@ export const trafficCarUrls = [
   whiteCarUrl,
   taxiUrl,
 ];
-export const world = { width: 928, height: 1646, overlayOffsetY: 0 };
+export const world = { width: 928, height: 1646 };
 export const roadData: unknown = roadNetwork;
 export const carFrames: readonly CarFrame[] = calibration.frames;
 
