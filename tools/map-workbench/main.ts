@@ -262,8 +262,10 @@ function drawOutline(rect: Rect, active: boolean) {
   const y = offset.y + rect.y * scale;
   const width = rect.width * scale;
   const height = rect.height * scale;
-  screen.fillStyle = active ? "#efd66626" : "#55c5b320";
-  screen.fillRect(x, y, width, height);
+  if (active) {
+    screen.fillStyle = "#efd66626";
+    screen.fillRect(x, y, width, height);
+  }
   screen.lineWidth = active ? 2 : 1.5;
   screen.strokeStyle = active ? "#efd666" : "#55c5b3";
   screen.setLineDash(active ? [6, 3] : []);
@@ -332,6 +334,7 @@ function resetDraft() {
   importSequence += 1;
   draft = null;
   preview = null;
+  maskFormat.value = "grayscale";
   draftPanel.hidden = true;
   draftPreview.removeAttribute("src");
   sourceFile.value = "";
@@ -620,7 +623,8 @@ savePatch.addEventListener("click", () => {
   if (!draft || !preview) return;
   const pending = draft;
   const png = preview.toDataURL();
-  const name = title.value.trim() || pending.title.replace(/\.png$/i, "");
+  const filename = pending.title.replace(/\.png$/i, "").trim();
+  const name = filename.slice(0, 120) || formatRect(pending.rect);
   void perform(async () => {
     await fetchJson(`${api}/patches`, {
       layer: pending.layer,

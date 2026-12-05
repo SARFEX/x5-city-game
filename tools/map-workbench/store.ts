@@ -6,6 +6,7 @@ import {
   readdir,
   readFile,
   rename,
+  rm,
   writeFile,
 } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
@@ -101,20 +102,35 @@ export function getRequestDirectory(root: string): string {
 export async function getMapSources(
   root: string,
 ): Promise<{ map: string; mask: string }> {
-  const map = resolve(root, ".city-map-work/retouch/master-restored.png");
-  const mask = resolve(
-    root,
-    ".city-map-work/retouch/exports/overlay-restored-master.png",
-  );
-  const [hasMaster, hasMask] = await Promise.all([
-    regularFile(map),
-    regularFile(mask),
+  const masterDirectory = resolve(root, ".city-map-work/retouch");
+  const assets = resolve(root, "src/city/assets");
+  const [map, mask] = await Promise.all([
+    matchingMaster(
+      join(masterDirectory, "master-restored.png"),
+      join(masterDirectory, "exports/map-hd.webp"),
+      join(assets, "map-hd.webp"),
+    ),
+    matchingMaster(
+      join(masterDirectory, "exports/overlay-restored-master.png"),
+      join(root, ".city-map-work/exports/map-hd-occlusion.png"),
+      join(assets, "map-hd-occlusion.png"),
+    ),
   ]);
-  if (hasMaster && hasMask) return { map, mask };
-  return {
-    map: resolve(root, "src/city/assets/map-hd.webp"),
-    mask: resolve(root, "src/city/assets/map-hd-occlusion.png"),
-  };
+  return { map, mask };
+}
+
+async function matchingMaster(
+  master: string,
+  previousExport: string,
+  installed: string,
+): Promise<string> {
+  if (!(await regularFile(master)) || !(await regularFile(previousExport))) {
+    return installed;
+  }
+  const [previous, current] = await Promise.all(
+    [previousExport, installed].map((path) => readFile(path)),
+  );
+  return previous.equals(current) ? master : installed;
 }
 
 function asRecord(value: unknown): Record<string, unknown> {
@@ -269,9 +285,14 @@ async function appendBundle(
         createdAt: new Date(now).toISOString(),
       };
       const temp = await mkdtemp(join(directory, ".pending-"));
-      await writeFiles(temp, metadata);
       const folder = join(directory, id);
-      await rename(temp, folder);
+      try {
+        await writeFiles(temp, metadata);
+        await rename(temp, folder);
+      } catch (error) {
+        await rm(temp, { recursive: true, force: true }).catch(() => undefined);
+        throw error;
+      }
       return { folder, metadata };
     });
   appends.set(directory, current);

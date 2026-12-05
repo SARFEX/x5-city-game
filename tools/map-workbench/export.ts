@@ -20,6 +20,29 @@ function render(args: string[]) {
   execFileSync("magick", args, { stdio: "inherit", windowsHide: true });
 }
 
+function verifySource(file: string, requiresAlpha = false) {
+  const info = execFileSync(
+    "magick",
+    ["identify", "-ping", "-format", "%w %h %[channels]\n", file],
+    { encoding: "utf8", windowsHide: true },
+  ).trim();
+  const fields = /^(\d+) (\d+) (\w+)$/.exec(info);
+  if (
+    !fields ||
+    Number(fields[1]) * mapGeometry.height !==
+      Number(fields[2]) * mapGeometry.width
+  ) {
+    throw new Error(
+      `Нужен один кадр полной карты с пропорциями 941×1670. Проверьте ${file}`,
+    );
+  }
+  if (requiresAlpha && !fields[3].endsWith("a")) {
+    throw new Error(
+      `В ${file} нет альфа-канала. Для чёрно-белой маски укажите --alpha.`,
+    );
+  }
+}
+
 function compose(
   input: string,
   preparation: string[],
@@ -70,6 +93,8 @@ async function main() {
   const sources = await getMapSources(root);
   const mapInput = values.map ? resolve(values.map) : sources.map;
   const maskInput = resolve(values.alpha ?? values.overlay ?? sources.mask);
+  verifySource(mapInput);
+  verifySource(maskInput, !values.alpha);
   const patches = await listPatches(getOverrideDirectory(root));
   const buildRoot = resolve(
     values.out ?? join(root, ".city-map-work/map-builds"),
