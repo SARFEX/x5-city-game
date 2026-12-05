@@ -288,6 +288,63 @@ test("щипок и смена ориентации сохраняют прев�
   expect(await previewArrival(page.getByRole("status"))).toBe(eta);
 });
 
+test.describe("Окно игры на десктопе", () => {
+  test.use({
+    viewport: { width: 1440, height: 900 },
+    isMobile: false,
+    hasTouch: false,
+    deviceScaleFactor: 1,
+  });
+
+  test("карта занимает не больше двух третей высоты по ширине", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    const canvas = page.locator("#game canvas");
+    const dimensions = () =>
+      canvas.evaluate((element: HTMLCanvasElement) => {
+        const { x, width, height } = element.getBoundingClientRect();
+        return [x, width, height, element.width, element.height];
+      });
+    await expect.poll(dimensions).toEqual([420, 600, 900, 600, 900]);
+    const mapHit = (x: number) =>
+      page.evaluate(
+        (point) =>
+          Boolean(document.elementFromPoint(point, 450)?.closest("#game")),
+        x,
+      );
+    expect(await mapHit(10)).toBe(false);
+    expect(await mapHit(720)).toBe(true);
+    expect(await mapHit(1430)).toBe(false);
+
+    await page.setViewportSize({ width: 950, height: 540 });
+    await expect.poll(dimensions).toEqual([295, 360, 540, 360, 540]);
+    await page.getByRole("button", { name: "Куда едем?" }).click();
+    const orders = page.getByRole("dialog", { name: "Куда едем?" });
+    await expect(orders).toBeVisible();
+    expect(
+      await orders.evaluate((element) => {
+        const { left, right } = element.getBoundingClientRect();
+        return left >= 295 && right <= 655;
+      }),
+    ).toBe(true);
+    await orders.getByRole("button", { name: /^Склад X5 / }).click();
+    const warehouse = page.locator("#warehouse-dialog");
+    await expect(warehouse).toBeVisible();
+    expect(
+      await warehouse.evaluate((element) => {
+        const { left, right } = element.getBoundingClientRect();
+        return left >= 295 && right <= 655;
+      }),
+    ).toBe(true);
+    await warehouse.locator("#close-warehouse").click();
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect.poll(dimensions).toEqual([0, 390, 844, 390, 844]);
+    await expect(page.locator("#city-time")).toHaveText("15:40");
+  });
+});
+
 test.describe("Экран телефона с DPR 3", () => {
   test.use({
     viewport: { width: 412, height: 764 },

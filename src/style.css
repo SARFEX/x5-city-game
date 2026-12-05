@@ -32,11 +32,18 @@
   --header: #fffdf7;
   --header-line: #cddcc9;
   --hud-gap: clamp(0.55rem, 3vw, 1rem);
+  --game-side: 0px;
   --shadow: 0 8px 26px #14281e40, 0 2px 6px #14281e2b;
   background: #19382d;
   color: var(--ink);
   font-family: Nunito, system-ui, sans-serif;
   font-synthesis: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :root {
+    --game-side: max(0px, calc(50dvw - 100dvh / 3));
+  }
 }
 
 body {
@@ -45,7 +52,7 @@ body {
 }
 #game {
   position: fixed;
-  inset: 0;
+  inset: 0 var(--game-side);
 }
 #game canvas {
   display: block;
@@ -102,8 +109,9 @@ button:disabled {
 
 .city-hud {
   position: fixed;
-  inset: env(safe-area-inset-top) env(safe-area-inset-right)
-    env(safe-area-inset-bottom) env(safe-area-inset-left);
+  inset: env(safe-area-inset-top)
+    max(var(--game-side), env(safe-area-inset-right))
+    env(safe-area-inset-bottom) max(var(--game-side), env(safe-area-inset-left));
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -564,11 +572,18 @@ button:disabled {
 }
 
 dialog::backdrop {
+  inset-inline: var(--game-side);
   background: #142a246e;
 }
 .warehouse-dialog {
-  --warehouse-left: max(0.65rem, env(safe-area-inset-left));
-  --warehouse-right: max(0.65rem, env(safe-area-inset-right));
+  --warehouse-left: max(
+    calc(var(--game-side) + 0.65rem),
+    env(safe-area-inset-left)
+  );
+  --warehouse-right: max(
+    calc(var(--game-side) + 0.65rem),
+    env(safe-area-inset-right)
+  );
   --warehouse-top: max(0.65rem, env(safe-area-inset-top));
   --warehouse-bottom: max(0.65rem, env(safe-area-inset-bottom));
   position: fixed;
@@ -795,7 +810,9 @@ dialog::backdrop {
   margin-block-start: 0.16rem;
   font-weight: 760;
 }
-@media (orientation: landscape) and (min-width: 34rem) and (max-height: 29rem) {
+@media (orientation: landscape) and (min-width: 34rem) and (
+    max-height: 29rem
+  ) and (pointer: coarse) {
   .warehouse-dialog {
     inline-size: min(
       42rem,
@@ -820,8 +837,14 @@ dialog::backdrop {
   }
 }
 .route-dialog {
-  --sheet-left: max(var(--hud-gap), env(safe-area-inset-left));
-  --sheet-right: max(var(--hud-gap), env(safe-area-inset-right));
+  --sheet-left: max(
+    calc(var(--game-side) + var(--hud-gap)),
+    env(safe-area-inset-left)
+  );
+  --sheet-right: max(
+    calc(var(--game-side) + var(--hud-gap)),
+    env(safe-area-inset-right)
+  );
   position: fixed;
   inset: auto var(--sheet-right)
     max(var(--hud-gap), env(safe-area-inset-bottom)) var(--sheet-left);
@@ -893,19 +916,22 @@ dialog::backdrop {
 
 .shift-results,
 .shift-dialog {
-  width: min(calc(100% - 1.25rem), 28rem);
   max-block-size: calc(100dvh - 2rem);
   overflow: auto;
   padding: 1rem;
 }
 .shift-results {
   position: absolute;
+  width: min(calc(100% - 1.25rem), 28rem);
   inset: 50% auto auto 50%;
   z-index: 2;
   display: grid;
   gap: 0.65rem;
   pointer-events: auto;
   transform: translate(-50%, -50%);
+}
+.shift-dialog {
+  width: min(calc(100% - 2 * var(--game-side) - 1.25rem), 28rem);
 }
 .shift-dialog p {
   margin: 0.5rem 0 0.75rem;
