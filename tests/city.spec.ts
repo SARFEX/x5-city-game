@@ -288,6 +288,44 @@ test("щипок и смена ориентации сохраняют прев�
   expect(await previewArrival(page.getByRole("status"))).toBe(eta);
 });
 
+test("повторное нажатие прицела возвращает начальный масштаб", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const time = page.locator("#city-time");
+  await expect(time).toHaveText("15:40");
+  const tamara = page.getByRole("heading", { name: "Тамара" });
+  const closeRoute = page.getByRole("button", { name: "Закрыть маршрут" });
+  const locateCar = page.getByRole("button", { name: "К машине" });
+  const menu = page.locator("#shift-menu summary");
+
+  const tapTamara = async (x: number, y: number) => {
+    await page.evaluate(
+      () =>
+        new Promise<void>((ready) => {
+          requestAnimationFrame(() => requestAnimationFrame(() => ready()));
+        }),
+    );
+    await page.touchscreen.tap(x, y);
+    await expect(tamara).toBeVisible();
+  };
+
+  // The two zoom levels place the same pin farther apart than its tap area.
+  await tapTamara(366, 261);
+  await closeRoute.tap();
+  await menu.tap();
+  for (let i = 0; i < 2; i++) await page.locator("#zoom-out").tap();
+  await menu.tap();
+
+  await locateCar.tap();
+  await tapTamara(308, 318);
+  await closeRoute.tap();
+  await locateCar.tap();
+  await tapTamara(366, 261);
+  await expect(time).toHaveText("15:40");
+});
+
 test.describe("Окно игры на десктопе", () => {
   test.use({
     viewport: { width: 1440, height: 900 },

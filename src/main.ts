@@ -246,6 +246,7 @@ function updateClock(value: number) {
 
 function renderShift() {
   updateClock(shift.minute);
+  scene.setCurrentStop(shift.at);
   warehouseDialog.render(shift);
   hud.render(shift, Boolean(inProgress));
   tripPanel.hidden = Boolean(shift.endReason);

@@ -25,6 +25,7 @@ import {
   trafficFadeDuration,
   vehicleScale,
 } from "./city-traffic";
+import type { StopId } from "./shift";
 
 interface CitySceneOptions {
   roads: readonly RoadSegment[];
@@ -85,6 +86,11 @@ const trafficAtlases = trafficCarUrls.map((url, index) => ({
 const routeFadeDuration = 220;
 const locatorDuration = 1250;
 const locatorFadeDuration = 250;
+const initialZoomFactor = 1.65;
+const markerPaper = 0xfffdf7;
+const markerInk = 0x213c30;
+const markerAccent = 0xd7ff85;
+const locatorRed = 0x862a25;
 const stopHitRadius = 28;
 const trafficStep = 1 / 60;
 const trafficWarmupSeconds = 8;
@@ -107,28 +113,32 @@ function stroke(
   graphics.strokePath();
 }
 
-function drawStopMarker(graphics: Phaser.GameObjects.Graphics, stop: CityStop) {
+function drawStopMarker(
+  graphics: Phaser.GameObjects.Graphics,
+  stop: CityStop,
+  occupied = false,
+) {
   const { id } = stop;
   const color =
     id === "warehouse" ? 0x23643d : id === "store" ? 0xcd2824 : 0x285e91;
-  const paper = 0xfffdf7;
   graphics
+    .clear()
     .fillStyle(0x1b2b24, 0.65)
     .fillTriangle(-10, 8, 10, 8, 0, 20)
     .fillCircle(0, 1, 15)
-    .fillStyle(paper)
+    .fillStyle(markerPaper)
     .fillTriangle(-10, 7, 10, 7, 0, 17)
     .fillCircle(0, 0, 14)
     .fillStyle(color)
     .fillTriangle(-8, 6, 8, 6, 0, 13)
     .fillCircle(0, 0, 11.5)
-    .fillStyle(paper);
+    .fillStyle(markerPaper);
 
   if (id === "warehouse") {
     graphics.fillRoundedRect(-6, -5, 12, 10, 1.5);
     graphics.fillStyle(color).fillRect(-1.5, -5, 3, 4);
   } else if (id === "store") {
-    graphics.lineStyle(1.5, paper);
+    graphics.lineStyle(1.5, markerPaper);
     stroke(graphics, [
       { x: -3, y: -2 },
       { x: 0, y: -6 },
@@ -139,17 +149,39 @@ function drawStopMarker(graphics: Phaser.GameObjects.Graphics, stop: CityStop) {
     graphics.fillTriangle(-7, 0, 7, 0, 0, -6).fillRect(-4, 0, 8, 5);
     graphics.fillStyle(color).fillRect(-1.25, 1, 2.5, 4);
   }
+
+  if (occupied) {
+    graphics
+      .lineStyle(2.5, markerInk)
+      .strokeCircle(0, 0, 17)
+      .lineStyle(1, markerAccent)
+      .strokeCircle(0, 0, 17)
+      .fillStyle(markerPaper)
+      .fillCircle(13, -12, 8.5)
+      .fillStyle(markerInk)
+      .fillCircle(13, -12, 7)
+      .fillStyle(markerAccent)
+      .fillRoundedRect(8.5, -15.5, 7, 5.5, 0.8)
+      .fillRoundedRect(14, -13.2, 3.5, 3.2, 0.8)
+      .fillCircle(10.6, -9.5, 1.1)
+      .fillCircle(15.3, -9.5, 1.1);
+  }
 }
 
 export class CityScene extends Phaser.Scene {
   private car!: Phaser.GameObjects.Image;
   private locator!: Phaser.GameObjects.Graphics;
-  private locatorUntil: number | null = null;
+  private locatorUntil = 0;
+  private readonly carBounds = new Phaser.Geom.Rectangle();
   private roadLines!: Phaser.GameObjects.Graphics;
   private routeLine!: Phaser.GameObjects.Graphics;
   private overlayBands: { image: Phaser.GameObjects.Image; bounds: Bounds }[] =
     [];
-  private stopMarkers: Phaser.GameObjects.Graphics[] = [];
+  private stopMarkers: {
+    stop: CityStop;
+    marker: Phaser.GameObjects.Graphics;
+  }[] = [];
+  private currentStop: StopId | null = null;
   private traffic: ReturnType<typeof createCityTraffic> | null = null;
   private trafficKeys: string[] = [];
   private readonly trafficImages = new Map<number, Phaser.GameObjects.Image>();
@@ -233,7 +265,7 @@ export class CityScene extends Phaser.Scene {
     this.stopMarkers = stops.map((stop) => {
       const marker = this.add.graphics(stop.position).setDepth(5);
       drawStopMarker(marker, stop);
-      return marker;
+      return { stop, marker };
     });
 
     this.locator = this.add.graphics().setDepth(7);
@@ -248,7 +280,7 @@ export class CityScene extends Phaser.Scene {
     const camera = this.cameras.main;
     camera.setBounds(0, 0, world.width, world.height);
     this.cameraDensity = this.scale.displayScale.x;
-    this.cameraTarget.zoom = this.minimumZoom() * 1.65;
+    this.cameraTarget.zoom = this.minimumZoom() * initialZoomFactor;
     this.updateCamera(0, true);
     this.updateOverlay();
     this.attachControls();
@@ -335,16 +367,7 @@ export class CityScene extends Phaser.Scene {
   }
 
   private updateOverlay() {
-    const camera = this.cameras.main;
-    const { x, y } = camera.midPoint;
-    const halfWidth = camera.width / (2 * camera.zoom);
-    const halfHeight = camera.height / (2 * camera.zoom);
-    const viewport = {
-      left: x - halfWidth,
-      right: x + halfWidth,
-      top: y - halfHeight,
-      bottom: y + halfHeight,
-    };
+    const viewport = this.cameraBounds();
     // Outside vehicles and the route preview, an overlay would redraw identical map pixels.
     const coversRoute = this.routeLine.alpha > 0;
     const vehicles = coversRoute
@@ -388,7 +411,7 @@ export class CityScene extends Phaser.Scene {
     if (this.trip) return;
     const motion = createMotion(route.segments, world.height, true);
     if (!motion) {
-      this.locatorUntil = null;
+      this.followVehicle();
       callbacks.onTime(route.minutes);
       callbacks.onArrival();
       return;
@@ -413,7 +436,7 @@ export class CityScene extends Phaser.Scene {
         onComplete: () => line.clear(),
       });
     }
-    this.focusCar();
+    this.followVehicle();
     callbacks.onTime(0);
   }
 
@@ -430,15 +453,35 @@ export class CityScene extends Phaser.Scene {
   }
 
   focusCar() {
+    if (this.followsCar) {
+      this.cameraTarget.zoom = this.minimumZoom() * initialZoomFactor;
+    }
+    this.followVehicle();
+  }
+
+  private followVehicle() {
     this.followsCar = true;
     this.zoomFocus = null;
+    this.flashLocator();
+  }
+
+  private flashLocator() {
     this.locatorUntil = performance.now() + locatorDuration;
   }
 
   placeCar(position: Point, angle = 0) {
     this.moveCar(position, angle);
-    this.focusCar();
-    this.locatorUntil = null;
+    this.followVehicle();
+  }
+
+  setCurrentStop(id: StopId | null) {
+    if (id === this.currentStop) return;
+    for (const { stop, marker } of this.stopMarkers) {
+      if (stop.id === id || stop.id === this.currentStop) {
+        drawStopMarker(marker, stop, stop.id === id);
+      }
+    }
+    this.currentStop = id;
   }
 
   restartTraffic() {
@@ -498,7 +541,7 @@ export class CityScene extends Phaser.Scene {
     const stopped = braking && braking.elapsed >= brakingDuration;
     if (stopped) {
       this.trip = null;
-      this.locatorUntil = null;
+      this.flashLocator();
     }
     callbacks.onTime(spentMinutes);
     if (stopped) {
@@ -514,7 +557,7 @@ export class CityScene extends Phaser.Scene {
     const { position, angle } = trip.motion.poseAt(trip.motion.duration);
     this.moveCar(position, angle);
     this.trip = null;
-    this.locatorUntil = null;
+    this.followVehicle();
     trip.callbacks.onTime(trip.minutes);
     trip.callbacks.onArrival();
   }
@@ -579,51 +622,80 @@ export class CityScene extends Phaser.Scene {
 
   private drawLocator() {
     const camera = this.cameras.main;
-    const screen = this.toScreen(this.position);
-    const density = this.cameraDensity;
-    const margin = 20 * density;
-    const screenX = Phaser.Math.Clamp(screen.x, margin, camera.width - margin);
-    const screenY = Phaser.Math.Clamp(
-      screen.y,
-      margin + 62 * density,
-      camera.height - margin - 128 * density,
-    );
-    const worldPerCssPixel = density / camera.zoom;
-    const radius = 7 * worldPerCssPixel;
+    const bounds = this.car.getBounds(this.carBounds);
+    const center = { x: bounds.centerX, y: bounds.centerY };
+    const unit = this.cameraDensity / camera.zoom;
 
     this.locator.clear();
-    if (screenX === screen.x && screenY === screen.y) {
-      const opacity =
-        this.locatorUntil === null
-          ? 1
-          : Phaser.Math.Clamp(
-              (this.locatorUntil - performance.now()) / locatorFadeDuration,
-              0,
-              1,
-            );
+    if (overlaps(bounds, this.cameraBounds())) {
+      const opacity = Phaser.Math.Clamp(
+        (this.locatorUntil - performance.now()) / locatorFadeDuration,
+        0,
+        1,
+      );
       if (opacity === 0) return;
-      const carRadius = 17 * worldPerCssPixel;
-      this.locator.lineStyle(3 * worldPerCssPixel, 0x213c30, 0.95 * opacity);
-      this.locator.strokeCircle(this.position.x, this.position.y, carRadius);
-      this.locator.lineStyle(1.5 * worldPerCssPixel, 0xd7ff85, opacity);
-      this.locator.strokeCircle(this.position.x, this.position.y, carRadius);
+      const radius = Math.max(
+        19 * unit,
+        Math.hypot(bounds.width, bounds.height) / 2 + 5 * unit,
+      );
+      this.locator
+        .lineStyle(4 * unit, markerInk, 0.95 * opacity)
+        .strokeCircle(center.x, center.y, radius)
+        .lineStyle(2 * unit, markerAccent, opacity)
+        .strokeCircle(center.x, center.y, radius);
       return;
     }
 
-    const marker = this.fromScreen({ x: screenX, y: screenY });
-    const heading = Math.atan2(screen.y - screenY, screen.x - screenX);
-    this.locator
-      .fillStyle(0x244531, 0.95)
-      .fillCircle(marker.x, marker.y, radius * 1.6);
-    this.locator.fillStyle(0xcaff66, 1);
-    this.locator.fillTriangle(
-      marker.x + Math.cos(heading) * radius,
-      marker.y + Math.sin(heading) * radius,
-      marker.x + Math.cos(heading + 2.45) * radius,
-      marker.y + Math.sin(heading + 2.45) * radius,
-      marker.x + Math.cos(heading - 2.45) * radius,
-      marker.y + Math.sin(heading - 2.45) * radius,
+    const screen = this.toScreen(center);
+    // Intersect the direction to the vehicle with the area clear of the HUD.
+    const density = this.cameraDensity;
+    const inset = Math.min(24 * density, camera.width / 4);
+    const top = Math.min(82 * density, camera.height * 0.35);
+    const bottom =
+      camera.height - Math.min(148 * density, camera.height * 0.35);
+    const midX = camera.width / 2;
+    const midY = (top + bottom) / 2;
+    const dx = screen.x - midX;
+    const dy = screen.y - midY;
+    const edge = Math.min(
+      (midX - inset) / Math.abs(dx),
+      (bottom - top) / 2 / Math.abs(dy),
     );
+    const marker = this.fromScreen({
+      x: midX + dx * edge,
+      y: midY + dy * edge,
+    });
+    const heading = Math.atan2(dy, dx);
+    const alongX = Math.cos(heading) * unit;
+    const alongY = Math.sin(heading) * unit;
+    const arrowPoint = (along: number, across = 0): Point => ({
+      x: marker.x + alongX * along - alongY * across,
+      y: marker.y + alongY * along + alongX * across,
+    });
+    const tip = arrowPoint(8);
+    this.locator
+      .fillStyle(markerInk, 0.45)
+      .fillCircle(marker.x, marker.y + 2 * unit, 18 * unit)
+      .fillStyle(markerPaper)
+      .fillCircle(marker.x, marker.y, 16 * unit)
+      .lineStyle(2 * unit, locatorRed)
+      .strokeCircle(marker.x, marker.y, 16 * unit)
+      .lineStyle(2.4 * unit, locatorRed);
+    stroke(this.locator, [arrowPoint(-7), tip]);
+    stroke(this.locator, [arrowPoint(2, -5.5), tip, arrowPoint(2, 5.5)]);
+  }
+
+  private cameraBounds(): Bounds {
+    const camera = this.cameras.main;
+    const { x, y } = camera.midPoint;
+    const halfWidth = camera.width / (2 * camera.zoom);
+    const halfHeight = camera.height / (2 * camera.zoom);
+    return {
+      left: x - halfWidth,
+      right: x + halfWidth,
+      top: y - halfHeight,
+      bottom: y + halfHeight,
+    };
   }
 
   private minimumZoom() {
@@ -710,7 +782,7 @@ export class CityScene extends Phaser.Scene {
     if (!this.followsCar) this.followCenter = center;
     camera.setZoom(zoom).centerOn(center.x, center.y);
     const markerScale = density / Math.max(zoom, 0.6 * density);
-    for (const marker of this.stopMarkers) marker.setScale(markerScale);
+    for (const { marker } of this.stopMarkers) marker.setScale(markerScale);
   }
 
   private startManualCamera(rebase = false) {
