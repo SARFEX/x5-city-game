@@ -229,3 +229,43 @@ test("щипок и смена ориентации сохраняют прев�
   await expect(page.locator("#trip-minutes")).toHaveText(durationText);
   expect(await previewArrival(page.getByRole("status"))).toBe(eta);
 });
+
+test.describe("Экран телефона с DPR 3", () => {
+  test.use({
+    viewport: { width: 412, height: 764 },
+    deviceScaleFactor: 3,
+    reducedMotion: "reduce",
+  });
+
+  test("чёткая карта сохраняет область нажатия после отдаления", async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    await page.goto("/");
+    const canvas = page.locator("#game canvas");
+    await expect(page.locator("#city-time")).toHaveText("15:40");
+    const size = () =>
+      canvas.evaluate((element) => {
+        const { clientWidth, clientHeight, width, height } =
+          element as HTMLCanvasElement;
+        return [clientWidth, clientHeight, width, height];
+      });
+    await expect.poll(size).toEqual([412, 764, 1236, 2292]);
+
+    const menu = page.locator("#shift-menu summary");
+    await menu.tap();
+    for (let i = 0; i < 3; i++) await page.locator("#zoom-out").tap();
+    await menu.tap();
+
+    // At minimum zoom the store pin is near (335, 419). Tap beyond its ink.
+    await page.touchscreen.tap(355, 419);
+    await expect(
+      page.getByRole("heading", { name: "Пятёрочка" }),
+    ).toBeVisible();
+
+    await page.setViewportSize({ width: 764, height: 412 });
+    await expect.poll(size).toEqual([764, 412, 2292, 1236]);
+    await expect(canvas).toBeInViewport({ ratio: 0.99 });
+    await expect(page.locator("#city-time")).toHaveText("15:40");
+  });
+});

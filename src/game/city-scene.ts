@@ -144,6 +144,7 @@ export class CityScene extends Phaser.Scene {
     "(prefers-reduced-motion: reduce)",
   );
   private cameraTarget: { center: Point; zoom: number };
+  private cameraDensity = 1;
   private followCenter: Point;
   private zoomFocus: ZoomFocus | null = null;
 
@@ -236,6 +237,7 @@ export class CityScene extends Phaser.Scene {
     }
     const camera = this.cameras.main;
     camera.setBounds(0, 0, world.width, world.height);
+    this.cameraDensity = this.scale.displayScale.x;
     this.cameraTarget.zoom = this.minimumZoom() * 1.65;
     this.updateCamera(0, true);
     this.attachControls();
@@ -505,14 +507,16 @@ export class CityScene extends Phaser.Scene {
   private drawLocator() {
     const camera = this.cameras.main;
     const screen = this.toScreen(this.position);
-    const margin = 20;
+    const density = this.cameraDensity;
+    const margin = 20 * density;
     const screenX = Phaser.Math.Clamp(screen.x, margin, camera.width - margin);
     const screenY = Phaser.Math.Clamp(
       screen.y,
-      margin + 62,
-      camera.height - margin - 128,
+      margin + 62 * density,
+      camera.height - margin - 128 * density,
     );
-    const radius = 7 / camera.zoom;
+    const worldPerCssPixel = density / camera.zoom;
+    const radius = 7 * worldPerCssPixel;
 
     this.locator.clear();
     if (screenX === screen.x && screenY === screen.y) {
@@ -525,10 +529,10 @@ export class CityScene extends Phaser.Scene {
               1,
             );
       if (opacity === 0) return;
-      const carRadius = 17 / camera.zoom;
-      this.locator.lineStyle(3 / camera.zoom, 0x213c30, 0.95 * opacity);
+      const carRadius = 17 * worldPerCssPixel;
+      this.locator.lineStyle(3 * worldPerCssPixel, 0x213c30, 0.95 * opacity);
       this.locator.strokeCircle(this.position.x, this.position.y, carRadius);
-      this.locator.lineStyle(1.5 / camera.zoom, 0xd7ff85, opacity);
+      this.locator.lineStyle(1.5 * worldPerCssPixel, 0xd7ff85, opacity);
       this.locator.strokeCircle(this.position.x, this.position.y, carRadius);
       return;
     }
@@ -568,6 +572,13 @@ export class CityScene extends Phaser.Scene {
     const camera = this.cameras.main;
     const minimum = this.minimumZoom();
     const target = this.cameraTarget;
+    const density = this.scale.displayScale.x;
+    if (density !== this.cameraDensity) {
+      const change = density / this.cameraDensity;
+      target.zoom *= change;
+      camera.setZoom(camera.zoom * change);
+      this.cameraDensity = density;
+    }
     target.zoom = Phaser.Math.Clamp(target.zoom, minimum, minimum * 4);
 
     const settlingMs = this.followsCar ? 110 : 40;
@@ -582,10 +593,7 @@ export class CityScene extends Phaser.Scene {
       blend,
     );
     const zoom = Math.max(minimum, 1 / inverseZoom);
-    const current = this.fromScreen({
-      x: camera.width / 2,
-      y: camera.height / 2,
-    });
+    const current = camera.midPoint;
     const focus = this.zoomFocus;
     let center: Point;
     if (focus) {
@@ -628,17 +636,14 @@ export class CityScene extends Phaser.Scene {
     }
     if (!this.followsCar) this.followCenter = center;
     camera.setZoom(zoom).centerOn(center.x, center.y);
-    const markerScale = 1 / Math.max(zoom, 0.6);
+    const markerScale = density / Math.max(zoom, 0.6 * density);
     for (const marker of this.stopMarkers) marker.setScale(markerScale);
   }
 
   private startManualCamera(rebase = false) {
     if (!this.followsCar && !rebase) return;
     const camera = this.cameras.main;
-    this.cameraTarget.center = this.fromScreen({
-      x: camera.width / 2,
-      y: camera.height / 2,
-    });
+    this.cameraTarget.center = { x: camera.midPoint.x, y: camera.midPoint.y };
     this.cameraTarget.zoom = camera.zoom;
     this.followsCar = false;
     this.zoomFocus = null;
@@ -647,26 +652,16 @@ export class CityScene extends Phaser.Scene {
   private toScreen(point: Point): Point {
     const camera = this.cameras.main;
     return {
-      x:
-        camera.width / 2 +
-        (point.x - camera.scrollX - camera.width / 2) * camera.zoom,
-      y:
-        camera.height / 2 +
-        (point.y - camera.scrollY - camera.height / 2) * camera.zoom,
+      x: camera.width / 2 + (point.x - camera.midPoint.x) * camera.zoom,
+      y: camera.height / 2 + (point.y - camera.midPoint.y) * camera.zoom,
     };
   }
 
   private fromScreen(point: Point): Point {
     const camera = this.cameras.main;
     return {
-      x:
-        camera.scrollX +
-        camera.width / 2 +
-        (point.x - camera.width / 2) / camera.zoom,
-      y:
-        camera.scrollY +
-        camera.height / 2 +
-        (point.y - camera.height / 2) / camera.zoom,
+      x: camera.midPoint.x + (point.x - camera.width / 2) / camera.zoom,
+      y: camera.midPoint.y + (point.y - camera.height / 2) / camera.zoom,
     };
   }
 
@@ -728,7 +723,8 @@ export class CityScene extends Phaser.Scene {
         const old = pointer.point;
         if (
           !pointer.dragged &&
-          Math.hypot(point.x - pointer.origin.x, point.y - pointer.origin.y) < 6
+          Math.hypot(point.x - pointer.origin.x, point.y - pointer.origin.y) <
+            6 * this.cameraDensity
         )
           return;
         pointer.dragged = true;
@@ -771,7 +767,7 @@ export class CityScene extends Phaser.Scene {
         if (!pointer || pointer.dragged) return;
         const point = pointOf(event);
         let closest: CityStop | undefined;
-        let distance = stopHitRadius;
+        let distance = stopHitRadius * this.cameraDensity;
         for (const stop of stops) {
           const screen = this.toScreen(stop.position);
           const candidate = Math.hypot(screen.x - point.x, screen.y - point.y);
@@ -797,7 +793,11 @@ export class CityScene extends Phaser.Scene {
         event.preventDefault();
         const distance =
           event.deltaY *
-          (unit === 1 ? 100 / 3 : unit === 2 ? camera.height : 1);
+          (unit === 1
+            ? 100 / 3
+            : unit === 2
+              ? camera.height / this.cameraDensity
+              : 1);
         const steps = Phaser.Math.Clamp(distance / 100, -4, 4);
         this.zoomAround(1.15 ** -steps, pointOf(event));
       },
