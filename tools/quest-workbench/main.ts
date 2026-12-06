@@ -1,4 +1,3 @@
-import parcelUrl from "../../src/assets/warehouse/taped-parcel.webp";
 import {
   chooseQuestAction,
   QUEST_END_MINUTE,
@@ -36,16 +35,26 @@ const descriptions: Record<string, string> = {
   "lera-closed": "Закрытая дверь квартиры Леры на лестничной площадке",
   "lera-door": "Лера в футболке с ласточкой в дверях квартиры",
   "oksana-yard": "Двор с бельевыми верёвками",
-  "oksana-door": "Оксана в прихожей со скамьёй и детскими кроссовками",
-  "pavel-door": "Павел Ильич и рыжий кот у табурета в прихожей",
+  "oksana-door": "Оксана принимает коробку у двери своей квартиры",
+  "oksana-door-pair":
+    "Оксана принимает две коробки у двери. У скамьи стоят детские кроссовки",
+  "oksana-farewell-one":
+    "Оксана прощается у двери, на скамье стоит одна коробка",
+  "oksana-farewell-two":
+    "Оксана оглядывается на кухню, на скамье стоят две коробки",
+  "pavel-door": "Павел Ильич и коричневый полосатый кот у табурета в прихожей",
   "pavel-delivered": "Коробка на табурете, кот стоит рядом с Павлом Ильичом",
   "pavel-gift": "Доставщик протягивает Павлу Ильичу пачку Dreamies для кота",
-  "pavel-store": "Пачка Dreamies у кассы «Пятёрочки»",
+  "pavel-store":
+    "Курьер оплачивает покупку через терминал на кассе «Пятёрочки»",
   "ruslan-road": "Фургон перед дорожным ограждением у двора красных домов",
   "ruslan-door": "Руслан в дверях квартиры, на его правой руке синий ортез",
+  "ruslan-thanks":
+    "Руслан машет левой рукой на прощание. Переданная коробка стоит на тумбе",
   "ruslan-queue": "Очередь автомобилей на выезде из двора",
   "ruslan-cleared": "Машины покидают выезд из двора",
   "tamara-door": "Тамара с чашкой чая придерживает дверь квартиры",
+  "tamara-offer": "Тамара приглашает доставщика на чай после передачи коробки",
   "tamara-tea": "Тамара и её отец за столом на кухне",
 };
 
@@ -65,10 +74,15 @@ const servedVisitField = element<HTMLInputElement>("served-visit");
 const lastDeliveryField = element<HTMLInputElement>("last-delivery");
 const sceneTitle = element("scene-title");
 const sceneText = element("scene-text");
+const sceneMessage = element("scene-message");
+const sceneMessagePortrait = element<HTMLImageElement>(
+  "scene-message-portrait",
+);
+const sceneMessageSender = element("scene-message-sender");
+const sceneMessageText = element("scene-message-text");
 const sceneMedia = element("scene-media");
 const sceneFrame = element("scene-frame");
 const sceneImage = element<HTMLImageElement>("scene-image");
-const sceneParcels = element("scene-parcels");
 const sceneUnavailable = element("scene-unavailable");
 const sceneActions = element("scene-actions");
 const visitTools = element("visit-tools");
@@ -262,28 +276,34 @@ function frameUrl(art: string) {
   return frames[`../../src/assets/quests/frames/${art}.webp`];
 }
 
-function renderFrame({ art: frame, parcelsOnBench }: QuestView) {
+function portraitUrl(id: QuestId) {
+  return portraits[`../../src/assets/quests/avatars/${id}.png`];
+}
+
+function renderMessage({ title, topMessage }: QuestView) {
+  sceneMessage.hidden = !topMessage;
+  sceneMessageSender.textContent = topMessage ? `Сообщение · ${title}` : "";
+  sceneMessageText.textContent = topMessage ?? "";
+  const src = topMessage ? portraitUrl(state.id) : undefined;
+  if (src && sceneMessagePortrait.getAttribute("src") !== src)
+    sceneMessagePortrait.src = src;
+  sceneMessagePortrait.hidden = !src;
+  sceneTitle.setAttribute(
+    "aria-describedby",
+    topMessage ? "scene-message-sender scene-message-text" : "scene-text",
+  );
+}
+
+function renderFrame({ art: frame }: QuestView) {
   const src = frameUrl(frame);
-  const boxes = parcelsOnBench ?? 0;
   if (src) {
     if (sceneImage.getAttribute("src") !== src) sceneImage.src = src;
-    const description = descriptions[frame] ?? "";
-    sceneImage.alt = boxes
-      ? `${description}. На скамье ${boxes === 2 ? "две коробки" : "одна коробка"}`
-      : description;
+    sceneImage.alt = descriptions[frame] ?? "";
   } else {
     sceneImage.removeAttribute("src");
   }
   sceneFrame.hidden = !src;
   sceneUnavailable.hidden = Boolean(src);
-  sceneParcels.hidden = !boxes;
-  sceneParcels.replaceChildren();
-  for (let index = 0; index < boxes; index++) {
-    const img = document.createElement("img");
-    img.src = parcelUrl;
-    img.alt = "";
-    sceneParcels.append(img);
-  }
 }
 
 function render(focus = false) {
@@ -292,6 +312,7 @@ function render(focus = false) {
   sceneTitle.textContent = view.title;
   sceneText.textContent = view.text;
   sceneText.hidden = !view.text;
+  renderMessage(view);
   renderFrame(view);
   sceneActions.hidden = view.actions.length === 0;
   sceneActions.replaceChildren();
@@ -361,7 +382,9 @@ function render(focus = false) {
       top < 0 ||
       bottom > innerHeight
     )
-      sceneMedia.scrollIntoView({ block: "start" });
+      (sceneMessage.hidden ? sceneMedia : sceneMessage).scrollIntoView({
+        block: "start",
+      });
   }
 }
 
@@ -372,7 +395,7 @@ function addPerson(id: QuestId) {
   button.className = "person";
   button.setAttribute("aria-label", person.name);
   const picture = document.createElement("img");
-  const portrait = portraits[`../../src/assets/quests/avatars/${id}.png`];
+  const portrait = portraitUrl(id);
   if (portrait) picture.src = portrait;
   picture.alt = "";
   picture.width = 52;

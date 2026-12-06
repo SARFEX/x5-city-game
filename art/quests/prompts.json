@@ -19,7 +19,7 @@
       ],
       "prompt": "Game quest illustration for «Выручаем — Герои добрых дел». Portrait 4:5 composition, a single edge-to-edge scene. Use reference 1 as a strict identity and costume reference. Reference 2 is art direction only: warm painted graphic novel, deliberate dark plum shapes, creamy amber window light, restrained coral accents, subtle paper grain and crisp expressive silhouettes. Match the game's grounded Russian apartment buildings: modest painted plaster, practical dark wood doors, warm inhabited interior behind cooler muted stairwell, eye-level from the delivery person's point of view, mid shot. Keep key faces in the upper center and hands, door and props clear of the bottom edge. Lower 15% unobtrusive. UI is drawn below the illustration. No dialogue lettering, signage, borders, panels, watermark, or typography. Any food parcel must match reference 3: ordinary taped kraft carton, no printed label. Scene: tall freckled Oksana, orange sweater and pale apron like her portrait, dark bun pinned with a visible wood pencil, reaches down beside a broad low wooden bench in an amber hallway. She nudges one of several sizes of children's sneakers under the bench, looks with a smile toward the kitchen. Keep the bench top low, empty, visible and clear in the lower center, with open space for one or two carton sprites to be composited later. No cartons already in the illustration. Drying laundry can be hinted beyond a window but keep the focus on the entrance.",
       "source": "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-61796e54-28b2-4e8a-ba0c-2ea723ccd87a.png",
-      "output": "src/assets/quests/frames/oksana-door.webp"
+      "output": "art/quests/references/r2-inputs/oksana-door.webp"
     },
     "lera-door": {
       "refs": [
@@ -29,7 +29,7 @@
       ],
       "prompt": "Game quest illustration for «Выручаем — Герои добрых дел». Portrait 4:5 composition, a single edge-to-edge scene. Use reference 1 as a strict identity and costume reference. Reference 2 is art direction only: warm painted graphic novel, deliberate dark plum shapes, creamy amber window light, restrained coral accents, subtle paper grain and crisp expressive silhouettes. Match the game's grounded Russian apartment buildings: modest painted plaster, practical dark wood doors, warm inhabited interior behind cooler muted stairwell, eye-level from the delivery person's point of view, mid shot. Keep key faces in the upper center and hands, door and props clear of the bottom edge. Lower 15% unobtrusive. UI is drawn below the illustration. No dialogue lettering, signage, borders, panels, watermark, or typography. Any food parcel must match reference 3: ordinary taped kraft carton, no printed label. Scene: at the open door of her small apartment Lera, 28-year-old illustrator, recognizes the visitor after reading a message. Short light-blond wavy hair, gold hoops and black shirt with a single white swallow exactly like reference 1. She offers both palms beneath one kraft delivery carton held in foreground by the courier, natural calm expression. Behind her, brush jar and an art desk; no drawing of a van or vehicle. Cropping waist-up with clear faces and hands.",
       "source": "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-44e51610-bb65-4bfb-b5b6-3e972afa7c16.png",
-      "output": "src/assets/quests/frames/lera-door.webp"
+      "output": "art/quests/references/r2-inputs/lera-door.webp"
     },
     "tamara-door": {
       "refs": [
@@ -49,7 +49,7 @@
       ],
       "prompt": "Game quest illustration for «Выручаем — Герои добрых дел». Portrait 4:5 composition, a single edge-to-edge scene. Use reference 1 as a strict identity and costume reference. Reference 2 is art direction only: warm painted graphic novel, deliberate dark plum shapes, creamy amber window light, restrained coral accents, subtle paper grain and crisp expressive silhouettes. Match the game's grounded Russian apartment buildings: modest painted plaster, practical dark wood doors, warm inhabited interior behind cooler muted stairwell, eye-level from the delivery person's point of view, mid shot. Keep key faces in the upper center and hands, door and props clear of the bottom edge. Lower 15% unobtrusive. UI is drawn below the illustration. No dialogue lettering, signage, borders, panels, watermark, or typography. Any food parcel must match reference 3: ordinary taped kraft carton, no printed label. Scene: Pavel Ilyich stands at the open door of his apartment, white-gray swept hair, squared black glasses, neat gray mustache, brown work vest over plaid shirt, one wood pencil behind his ear exactly like reference 1. He bends down and opens a gentle palm, inviting a very large orange ginger tabby with white bib to step off a worn wooden stool. The cat is still sitting on the stool. Neatly mended leather shoes on a shelf recall a lifetime of repairing footwear. The delivery carton is still carried by the visitor and only a small corner enters the lower foreground. Domestic and understated.",
       "source": "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-6ae47974-9c2b-44e5-86e6-d68867d6e3ad.png",
-      "output": "src/assets/quests/frames/pavel-door.webp"
+      "output": "art/quests/references/r2-inputs/pavel-door.webp"
     },
     "ruslan-road": {
       "refs": [
@@ -98,7 +98,7 @@
       ],
       "prompt": "Game quest illustration for «Выручаем — Герои добрых дел». Portrait 4:5 composition, a single edge-to-edge scene. Use reference 1 as a strict identity and costume reference. Reference 2 is art direction only: warm painted graphic novel, deliberate dark plum shapes, creamy amber window light, restrained coral accents, subtle paper grain and crisp expressive silhouettes. Match the game's grounded Russian apartment buildings: modest painted plaster, practical dark wood doors, warm inhabited interior behind cooler muted stairwell, eye-level from the delivery person's point of view, mid shot. Keep key faces in the upper center and hands, door and props clear of the bottom edge. Lower 15% unobtrusive. UI is drawn below the illustration. No dialogue lettering, signage, borders, panels, watermark, or typography. Any food parcel must match reference 3: ordinary taped kraft carton, no printed label. Scene: inside this same woman's modest kitchen. Tamara, matching reference 1 exactly (short hair and silver streak, purple knit, checked towel), sets a second small enamel cup on the table in the foreground. Her elderly former-cook father is seated by the opposite side of the table, approachable and at ease in a plain cardigan. The closed gifted kraft carton sits out of the way at the edge of the table. Amber practical lighting, subtle plum shadows, two distinct cups, cozy and understated, natural hands.",
       "source": "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-879d4230-91de-41d4-b431-b8fe7b832477.png",
-      "output": "src/assets/quests/frames/tamara-tea.webp"
+      "output": "art/quests/references/r2-inputs/tamara-tea.webp"
     },
     "pavel-store": {
       "refs": [
@@ -107,7 +107,7 @@
       ],
       "prompt": "Single portrait 4:5 painted game illustration. First-person view of the delivery person's hand putting one genuine-looking small blue DREAMIES cat treats pouch (exact single brand name «DREAMIES» on the package, cat picture) on the checkout counter of the familiar Russian «Пятёрочка» supermarket. A small recognizable white numeral 5 with green leaf on the existing red brand fascia in background, consistent with reference 1. Restrained warm late-afternoon color, fine paper grain, flat clean forms and dark plum shadows as reference 2. Everyday store, geometric shelves softly unfocused. No captions, speech, labels other than specified packaging and shop branding, UI or watermark. Keep main object and hand in the center, lower edge unobtrusive.",
       "source": "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-4502b0bb-766b-40b7-b422-71a201c59943.png",
-      "output": "src/assets/quests/frames/pavel-store.webp"
+      "output": "art/quests/references/r2-inputs/pavel-store.webp"
     },
     "empty": {
       "refs": [
@@ -127,7 +127,7 @@
       ],
       "prompt": "Continuity edit of reference 1 for the next comic slide. Freeze the exact 4:5 camera, wood doors, perspective, opening, shoe rack, lighting, warm painted style, and preserve the identity and clothes of Pavel from these two references. The delivery is complete now. The identical taped kraft carton is entirely on top of the same stool. The ginger white-bib cat is safely down on the floor, looking back up with curious eyes beside the nearer stool leg. Pavel is still crouched and addressing the cat with a small smile. The courier's foreground hands and parcel are gone from the foreground. One carton, one cat, natural anatomy. No lettering, no graphic overlays. Preserve all props and lighting elsewhere.",
       "source": "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-d85390fb-b5b1-4524-a4b9-e366f0db821b.png",
-      "output": "src/assets/quests/frames/pavel-delivered.webp"
+      "output": "art/quests/references/r2-inputs/pavel-delivered.webp"
     },
     "pavel-gift": {
       "refs": [
@@ -136,7 +136,7 @@
       ],
       "prompt": "Continuity edit of reference 1 for the final portrait 4:5 game slide. Match the camera and everything about the doorway, warm light, parquet and shoe shelf. Pavel has the same face, white-grey hair, black glasses, pencil behind his ear, vest and plaid shirt. He is still crouched. Swap the contents of the familiar stool: the closed kraft delivery carton is now on the stool, and the same enormous white-bib orange tabby is on the floor looking up. In foreground the courier's one anatomically natural hand in olive green sleeve with dark black knitted cuff offers a small blue gift pouch of cat treats with exact printed brand DREAMIES on the pouch, and Pavel is about to take it. Gift is the focus. No other text, no UI.",
       "source": "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-d3bf4e97-b5c6-49a3-8a0f-06f83442f333.png",
-      "output": "src/assets/quests/frames/pavel-gift.webp"
+      "output": "art/quests/references/r2-inputs/pavel-gift.webp"
     },
     "ruslan-cleared": {
       "refs": [
@@ -154,7 +154,7 @@
       ],
       "prompt": "Precise color and costume continuity edit to reference image 1. Only recolor the two foreground courier sleeves from orange to the warm green sleeves with dark ribbed cuffs exactly as shown in reference image 2. Change neither the skin and box nor any other pixel outside the sleeves whenever possible. The character, blue brace, backpack, bare hands, face, helmet, doorway, composition and textured warm paint of the first image remain the same. This is the same portrait 4:5 illustration, same resolution if possible. No captions or UI.",
       "source": "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-4721af32-0686-4664-a83f-9093c8dff06e.png",
-      "output": "src/assets/quests/frames/ruslan-door.webp"
+      "output": "art/quests/references/ruslan-door-r1.webp"
     },
     "lera-closed-v2": {
       "refs": [
@@ -163,7 +163,7 @@
       ],
       "prompt": "Create the previous moment of reference 1 as a portrait 4:5 illustration. Match the exact same camera height and painted angle, warm light, green and ivory plaster, dark wood jambs, stairs and railing, foreground courier's green sleeves with black knitted cuffs and rectangular sealed kraft carton. It is the moment before Lera opens the door: the very same dark wood apartment door is fully closed across the jamb, no person is visible beyond it. The closed dark wood door and unobtrusive bell can use reference 2 as a content cue, preserve reference 1 composition and foreground much more strongly. Natural anatomically believable hands and single box. No lettering or UI.",
       "source": "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-6ff01b48-2b17-421e-9ed5-035a63a8d6bf.png",
-      "output": "src/assets/quests/frames/lera-closed.webp"
+      "output": "art/quests/references/r2-inputs/lera-closed.webp"
     },
     "tamara-door-v2": {
       "refs": [
@@ -171,7 +171,7 @@
       ],
       "prompt": "Precisely correct anatomy of the given 4:5 painted game illustration. Erase only the stray extra hand on the RIGHT vertical side of the cardboard carton (middle-right of picture). The vertical side should be ordinary uninterrupted kraft cardboard. The courier's two green-sleeved hands at the bottom remain, and Tamara's two real hands (one on the left side of the carton, one high on the door frame near the cup) remain. Preserve everything else including exact face, hair, colors, light, doorway, perspective, carton size and cup. No text or graphic overlays.",
       "source": "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-47956569-c999-4be8-934f-9e69dc679686.png",
-      "output": "src/assets/quests/frames/tamara-door.webp"
+      "output": "art/quests/references/r2-inputs/tamara-door.webp"
     },
     "ruslan-road-v2": {
       "refs": [
@@ -181,7 +181,7 @@
       ],
       "prompt": "Precise cleanup edit to reference 1. Remove the entire group of four large people occupying the bottom left foreground completely, including the magical glowing orange and the grocery bag. In that foreground restore an attractive empty continuous sidewalk with paving, low shrubs and the existing bench. Keep the small white and green X5 delivery car parked alone on the approach, concrete arch, shadow, orange-striped barriers, red-brick buildings and the small ordinary orange-vest asphalt workers on the far side of the barrier. Exactly preserve the existing painted perspective and 4:5 frame. Reference 2 shows the consistent art of the same courtyard and reference 3 supplies actual car model proportions. The only people in the final image are the small asphalt workers at the repair area in the distance. The pedestrian pavement at left is visibly open, asphalt entrance ahead blocked. No writing, overlay, glow or additional people.",
       "source": "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-a06379f2-6ae8-4023-9891-a162bb617982.png",
-      "output": "src/assets/quests/frames/ruslan-road.webp"
+      "output": "art/quests/references/r2-inputs/ruslan-road.webp"
     }
   },
   "referenceCopies": {
@@ -191,23 +191,23 @@
     "E:/Startups/x5-city/media/characters/04_ruslan.png": "src/assets/quests/avatars/ruslan.png",
     "E:/Startups/x5-city/media/characters/05_pavel_ilich.png": "src/assets/quests/avatars/pavel.png",
     "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-89d47dcd-68e3-4ebd-8314-75c7479c1fab.png": "art/quests/references/ruslan-door-v1.webp",
-    "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-61796e54-28b2-4e8a-ba0c-2ea723ccd87a.png": "src/assets/quests/frames/oksana-door.webp",
-    "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-44e51610-bb65-4bfb-b5b6-3e972afa7c16.png": "src/assets/quests/frames/lera-door.webp",
+    "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-61796e54-28b2-4e8a-ba0c-2ea723ccd87a.png": "art/quests/references/r2-inputs/oksana-door.webp",
+    "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-44e51610-bb65-4bfb-b5b6-3e972afa7c16.png": "art/quests/references/r2-inputs/lera-door.webp",
     "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-2c29f052-1a8e-4624-80f7-f09cd9decb9f.png": "art/quests/references/tamara-door-v1.webp",
-    "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-6ae47974-9c2b-44e5-86e6-d68867d6e3ad.png": "src/assets/quests/frames/pavel-door.webp",
+    "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-6ae47974-9c2b-44e5-86e6-d68867d6e3ad.png": "art/quests/references/r2-inputs/pavel-door.webp",
     "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-bb3da550-af01-4068-a600-0243cc1d16eb.png": "art/quests/references/ruslan-road-v1.webp",
     "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-454c3afc-d1e7-4bb7-9b3d-c55da60aee74.png": "src/assets/quests/frames/ruslan-queue.webp",
     "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-3e323fad-b6b3-4003-9461-170af862686a.png": "src/assets/quests/frames/oksana-yard.webp",
     "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-b01552af-73bb-485f-9589-d2b03b50ecdb.png": "art/quests/references/lera-closed-v1.webp",
-    "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-879d4230-91de-41d4-b431-b8fe7b832477.png": "src/assets/quests/frames/tamara-tea.webp",
-    "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-4502b0bb-766b-40b7-b422-71a201c59943.png": "src/assets/quests/frames/pavel-store.webp",
+    "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-879d4230-91de-41d4-b431-b8fe7b832477.png": "art/quests/references/r2-inputs/tamara-tea.webp",
+    "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-4502b0bb-766b-40b7-b422-71a201c59943.png": "art/quests/references/r2-inputs/pavel-store.webp",
     "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-30b927ef-e22a-4eb4-b26a-3ea9fee00312.png": "src/assets/quests/frames/empty.webp",
-    "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-d85390fb-b5b1-4524-a4b9-e366f0db821b.png": "src/assets/quests/frames/pavel-delivered.webp",
-    "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-d3bf4e97-b5c6-49a3-8a0f-06f83442f333.png": "src/assets/quests/frames/pavel-gift.webp",
+    "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-d85390fb-b5b1-4524-a4b9-e366f0db821b.png": "art/quests/references/r2-inputs/pavel-delivered.webp",
+    "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-d3bf4e97-b5c6-49a3-8a0f-06f83442f333.png": "art/quests/references/r2-inputs/pavel-gift.webp",
     "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-a063b935-2e67-4434-bed5-18464bed3373.png": "src/assets/quests/frames/ruslan-cleared.webp",
-    "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-4721af32-0686-4664-a83f-9093c8dff06e.png": "src/assets/quests/frames/ruslan-door.webp",
-    "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-6ff01b48-2b17-421e-9ed5-035a63a8d6bf.png": "src/assets/quests/frames/lera-closed.webp",
-    "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-47956569-c999-4be8-934f-9e69dc679686.png": "src/assets/quests/frames/tamara-door.webp",
-    "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-a06379f2-6ae8-4023-9891-a162bb617982.png": "src/assets/quests/frames/ruslan-road.webp"
+    "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-4721af32-0686-4664-a83f-9093c8dff06e.png": "art/quests/references/ruslan-door-r1.webp",
+    "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-6ff01b48-2b17-421e-9ed5-035a63a8d6bf.png": "art/quests/references/r2-inputs/lera-closed.webp",
+    "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-47956569-c999-4be8-934f-9e69dc679686.png": "art/quests/references/r2-inputs/tamara-door.webp",
+    "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-a06379f2-6ae8-4023-9891-a162bb617982.png": "art/quests/references/r2-inputs/ruslan-road.webp"
   }
 }

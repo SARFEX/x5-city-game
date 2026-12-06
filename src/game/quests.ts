@@ -13,13 +13,18 @@ export type QuestArt =
   | "empty"
   | "ruslan-road"
   | "ruslan-door"
+  | "ruslan-thanks"
   | "ruslan-queue"
   | "ruslan-cleared"
   | "oksana-yard"
   | "oksana-door"
+  | "oksana-door-pair"
+  | "oksana-farewell-one"
+  | "oksana-farewell-two"
   | "lera-closed"
   | "lera-door"
   | "tamara-door"
+  | "tamara-offer"
   | "tamara-tea"
   | "pavel-door"
   | "pavel-delivered"
@@ -32,9 +37,9 @@ type QuestPhase =
   | "done"
   | "ruslan-road"
   | "ruslan-door"
+  | "ruslan-thanks"
   | "ruslan-queue"
   | "ruslan-cleared"
-  | "ruslan-delivered"
   | "oksana-early"
   | "oksana-door"
   | "oksana-partial"
@@ -90,6 +95,8 @@ export interface QuestState {
   readonly servedVisit: boolean;
   readonly lastDelivery: boolean;
   readonly eligibleOksanaBonus: boolean;
+  readonly ringAttempts: number;
+  readonly knockAttempts: number;
   readonly ruslanRoute?: "walk" | "drive";
   readonly handoffBoxes?: 1 | 2;
   readonly outcome?: string;
@@ -106,7 +113,7 @@ export interface QuestView {
   readonly title: string;
   readonly art: QuestArt;
   readonly text: string;
-  readonly parcelsOnBench?: 1 | 2;
+  readonly topMessage?: string;
   readonly actions: readonly QuestAction[];
 }
 
@@ -171,6 +178,8 @@ export function startQuest(input: QuestInput): QuestState {
     parking: input.id === "ruslan" && delivered === 0 ? "approach" : "home",
     servedVisit: input.servedVisit ?? false,
     lastDelivery: input.lastDelivery ?? false,
+    ringAttempts: 0,
+    knockAttempts: 0,
     eligibleOksanaBonus:
       input.id === "oksana" &&
       input.firstVisit !== false &&
@@ -195,6 +204,9 @@ const map: QuestAction = { id: "map", label: "На карту" };
 const give: QuestAction = { id: "give", label: "Передать коробку" };
 const next: QuestAction = { id: "next", label: "Дальше" };
 const results: QuestAction = { id: "results", label: "К итогам" };
+const onward: QuestAction = { id: "map", label: "Дальше" };
+const ringLabels = ["Позвонить", "Позвонить ещё", "Позвонить снова"];
+const knockLabels = ["Постучать", "Постучать ещё", "Постучать снова"];
 
 function useTime(state: QuestState, minutes: number) {
   return Math.min(shiftEnd, state.minute + minutes);
@@ -210,7 +222,6 @@ function render(
     title: residents[state.id].title,
     art,
     text,
-    parcelsOnBench: art === "oksana-door" ? state.handoffBoxes : undefined,
     actions: state.exit
       ? []
       : actions.map((action) =>
@@ -223,7 +234,7 @@ function render(
 }
 
 export function questView(state: QuestState): QuestView {
-  const exit = shouldShowResults(state) ? results : map;
+  const exit = shouldShowResults(state) ? results : onward;
   switch (state.phase) {
     case "empty":
       return render(state, "empty", "В кузове нет коробок.", map);
@@ -237,20 +248,31 @@ export function questView(state: QuestState): QuestView {
     case "done":
       return render(state, residents[state.id].art, "Заказ выполнен.", exit);
     case "ruslan-road":
-      return render(
-        state,
-        "ruslan-road",
-        "Руслан: «Да, там дорогу укладывают. У нас и без этого двор всегда проблемный был :\\»",
-        { id: "walk", label: "Припарковаться и донести", minutes: 5 },
-        { id: "drive", label: "Подъехать с другого входа", minutes: 2 },
-        map,
-      );
+      return {
+        ...render(
+          state,
+          "ruslan-road",
+          "",
+          { id: "walk", label: "Припарковаться и донести", minutes: 5 },
+          { id: "drive", label: "Подъехать с другого входа", minutes: 2 },
+          map,
+        ),
+        topMessage:
+          "Да, во дворе дорогу укладывают. У нас и без этого двор всегда проблемный был :\\",
+      };
     case "ruslan-door":
       return render(
         state,
         "ruslan-door",
         "Руслан освобождает место на тумбе. «Сюда, пожалуйста. Спасибо».",
         give,
+      );
+    case "ruslan-thanks":
+      return render(
+        state,
+        "ruslan-thanks",
+        "Руслан машет левой рукой. «Спасибо! Счастливо!»",
+        map,
       );
     case "ruslan-queue":
       return render(state, "ruslan-queue", "У выезда всё встало.", {
@@ -262,10 +284,8 @@ export function questView(state: QuestState): QuestView {
         state,
         "ruslan-cleared",
         "Машины тронулись. Потеряно 7 минут.",
-        exit,
+        shouldShowResults(state) ? results : map,
       );
-    case "ruslan-delivered":
-      return render(state, "ruslan-door", "Коробка передана.", exit);
     case "oksana-early":
       return render(
         state,
@@ -276,38 +296,38 @@ export function questView(state: QuestState): QuestView {
           label: "Дождаться 17:00",
           minutes: oksanaOpensAt - state.minute,
         },
-        map,
+        { ...map, label: "Уехать" },
       );
     case "oksana-door":
       return state.cargo === 2 && state.delivered === 0
         ? render(
             state,
-            "oksana-door",
-            "Оксана сдвигает кроссовки под скамью. «Вот сюда. Как раз обе встанут».",
+            "oksana-door-pair",
+            "Оксана улыбается, увидев две коробки. «Спасибо, вы как раз вовремя!»",
             { id: "give-two", label: "Передать обе коробки" },
-            map,
           )
         : render(
             state,
             "oksana-door",
-            "Оксана: «Сюда, пожалуйста».",
+            "Оксана: «Спасибо, вы как раз вовремя!»",
             give,
-            map,
           );
     case "oksana-partial":
       return render(
         state,
-        "oksana-door",
+        "oksana-farewell-one",
         "1 из 2. Вторая коробка — в следующий визит.",
-        map,
+        onward,
       );
     case "oksana-delivered":
       return render(
         state,
-        "oksana-door",
         state.handoffBoxes === 2
-          ? "Оксана придерживает вторую коробку и улыбается в сторону кухни. «Мы как раз стол накрываем. Спасибо»."
-          : "Оксана: «Спасибо. Теперь обе на месте».",
+          ? "oksana-farewell-two"
+          : "oksana-farewell-one",
+        state.handoffBoxes === 2
+          ? "Оксана улыбается. Обе коробки уже за её спиной. «Мы как раз стол накрываем. Хорошей дороги!»"
+          : "За спиной Оксаны на скамье коробка. Она улыбается. «Спасибо вам! Счастливо!»",
         exit,
       );
     case "lera-closed":
@@ -316,10 +336,17 @@ export function questView(state: QuestState): QuestView {
         "lera-closed",
         state.outcome ??
           "Лера просила написать по приезде. Домофон она не слышит.",
-        { id: "ring", label: "Позвонить", minutes: 1 },
-        { id: "knock", label: "Постучать", minutes: 1 },
-        { id: "text", label: "Написать" },
-        map,
+        {
+          id: "ring",
+          label: ringLabels[state.ringAttempts % ringLabels.length],
+          minutes: 1,
+        },
+        {
+          id: "knock",
+          label: knockLabels[state.knockAttempts % knockLabels.length],
+          minutes: 1,
+        },
+        { id: "text", label: "Написать сообщение" },
       );
     case "lera-door":
       return render(
@@ -328,8 +355,8 @@ export function questView(state: QuestState): QuestView {
         state.servedVisit
           ? (state.outcome ?? "Коробка передана.")
           : "«Я у двери, открывайте :)»\nЛера открывает, убирает телефон и освобождает руки.",
-        { id: "greet", label: "Поздороваться и передать коробку" },
-        { id: "silent", label: "Молча протянуть коробку" },
+        { id: "greet", label: "Громко поздороваться и передать коробку" },
+        { id: "silent", label: "Улыбнуться, кивнуть и передать коробку" },
       );
     case "tamara-door":
       return render(
@@ -337,12 +364,11 @@ export function questView(state: QuestState): QuestView {
         "tamara-door",
         "Тамара придерживает дверь локтем и ставит горячую кружку на полку.",
         give,
-        map,
       );
     case "tamara-offer":
       return render(
         state,
-        "tamara-door",
+        "tamara-offer",
         "Из комнаты: «Том, ты хоть узнала, человек обедал?»\nТамара: «Папа сорок лет был поваром. У него это вместо „здравствуйте“. Может, хотя бы чай попьёте?»",
         { id: "tea", label: "Остаться на чай", minutes: 10 },
         { ...exit, label: "Спасибо, мне пора" },
@@ -360,7 +386,6 @@ export function questView(state: QuestState): QuestView {
         "pavel-door",
         "Павел Ильич протягивает Ваське ладонь. «Вась, рабочее место уступи. Расписываться всё равно мне».",
         give,
-        map,
       );
     case "pavel-offer":
       return render(
@@ -371,7 +396,12 @@ export function questView(state: QuestState): QuestView {
         exit,
       );
     case "pavel-store":
-      return render(state, "pavel-store", "Dreamies для Васьки.", next);
+      return render(
+        state,
+        "pavel-store",
+        "Доставщик оплачивает покупку.",
+        next,
+      );
     case "pavel-gift":
       return render(
         state,
@@ -401,14 +431,9 @@ function giveOne(state: QuestState): QuestState {
   const delivery = handoff(state, 1);
   switch (state.id) {
     case "ruslan":
-      return state.ruslanRoute === "drive"
-        ? { ...delivery, phase: "ruslan-queue" }
-        : leave({ ...delivery, phase: "ruslan-delivered", parking: "home" });
+      return { ...delivery, phase: "ruslan-thanks" };
     case "oksana":
-      return {
-        ...delivery,
-        phase: delivery.delivered === 2 ? "oksana-delivered" : "oksana-partial",
-      };
+      return { ...delivery, phase: "oksana-delivered" };
     case "tamara":
       return { ...delivery, phase: "tamara-offer" };
     case "pavel":
@@ -436,6 +461,12 @@ export function chooseQuestAction(
 
   switch (action.id) {
     case "map":
+      if (state.phase === "ruslan-thanks") {
+        return state.ruslanRoute === "drive"
+          ? { ...updated, phase: "ruslan-queue" }
+          : leave({ ...updated, parking: "home" });
+      }
+      return leave(updated);
     case "results":
       return leave(updated);
     case "walk":
@@ -456,6 +487,8 @@ export function chooseQuestAction(
       return {
         ...updated,
         phase: isClosed(updated.minute) ? "closed" : "lera-closed",
+        ringAttempts: state.ringAttempts + (action.id === "ring" ? 1 : 0),
+        knockAttempts: state.knockAttempts + (action.id === "knock" ? 1 : 0),
         outcome: action.id === "ring" ? "Дверь не открылась." : "Ответа нет.",
       };
     case "text":
@@ -466,8 +499,8 @@ export function chooseQuestAction(
         ...handoff(updated, 1),
         outcome:
           action.id === "greet"
-            ? "Доставщик: «Здравствуйте, Лера!»\nЛера подхватывает коробку. «Здравствуйте! Спасибо»."
-            : "Доставщик улыбается и протягивает коробку. Лера берёт её обеими руками и кивает.",
+            ? "Доставщик громко говорит: «Здравствуйте, Лера!»\nЛера подхватывает коробку. «Здравствуйте! Спасибо»."
+            : "Доставщик улыбается, кивает и протягивает коробку. Лера принимает её обеими руками.",
       });
     case "queue":
       return {
@@ -483,9 +516,13 @@ export function chooseQuestAction(
       return {
         ...updated,
         phase: "pavel-store",
-        outcome: "Купили Dreamies для Васьки.",
+        outcome: "Покупка оплачена.",
       };
     case "next":
-      return { ...updated, phase: "pavel-gift" };
+      return {
+        ...updated,
+        phase: "pavel-gift",
+        outcome: "Подарок для Васьки.",
+      };
   }
 }

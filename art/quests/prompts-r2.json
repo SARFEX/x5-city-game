@@ -1,0 +1,214 @@
+{
+  "tool": "OpenAI ImageGen",
+  "requests": {
+    "ruslan-door": {
+      "refs": [
+        "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-4721af32-0686-4664-a83f-9093c8dff06e.png",
+        "art/quests/references/food-box-style.png",
+        "src/assets/quests/avatars/ruslan.png"
+      ],
+      "prompt": "Maintain the established quest visual style and character. Portrait 4:5 single illustration, clean hand-painted graphic novel, paper grain, warm amber and restrained green, modest lived-in Moscow apartment. Olive green delivery sleeves with dark ribbed cuffs if visible. No UI, dialogue balloons, captions or graphic frames. Reference 2 is the production artwork for the one standardized large food-aid carton. Faithfully copy its wide horizontal rectangular corrugated kraft body, approximately 52 cm wide, 34 cm high and 29 cm deep, with a long front face about 1.5 times wider than it is high, shallow visible top, wide olive tape centered from top to front, small dark-green X5 in the upper-right, black handwritten Cyrillic EXACTLY «Выручаем», small subordinate dark-green Cyrillic «ФОНД ПРОДОВОЛЬСТВЕННОЙ ПОМОЩИ», and a sweeping green band low on the face with pale food icons. No random filler text. It is conspicuously bigger and wider than the old small parcel. Show the front face toward camera, scale realistically against adult hands, doors and furniture, with contact shadows. Do not copy the background from the carton reference. Preserve the standardized proportions and graphic placement shared across the series. Re-stage the hero inside HIS OWN apartment, a step past the front door. Shot from barely inside, looking into a warm residential ENTRY HALL with domestic coat hooks, small hallway console and inner room, NEVER a shared stairwell, railing, stairs, public landing or building lobby. Preserve tall curly young Ruslan matching reference 3, lavender-gray hoodie, blue fracture brace on the RIGHT arm held gently near his chest, left palm indicating the console. ABSOLUTELY NO backpack, shoulder straps, carrier or vest on Ruslan. White bicycle helmet hangs on a hook inside apartment. The courier's own two hands hold up the single big branded horizontal box at the lower foreground, about 65% of the frame width. Camera shows warm interior all around behind him, keep warm expression and sense of real housing.",
+      "source": "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-8868d456-f34d-4362-8da2-fefd1d8bdccf.png",
+      "referenceCopies": {
+        "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-4721af32-0686-4664-a83f-9093c8dff06e.png": "art/quests/references/ruslan-door-r1.webp"
+      },
+      "output": "src/assets/quests/frames/ruslan-door.webp"
+    },
+    "ruslan-thanks": {
+      "refs": [
+        "src/assets/quests/frames/ruslan-door.webp",
+        "art/quests/references/food-box-style.png",
+        "src/assets/quests/avatars/ruslan.png"
+      ],
+      "prompt": "Maintain the established quest visual style and character. Portrait 4:5 single illustration, clean hand-painted graphic novel, paper grain, warm amber and restrained green, modest lived-in Moscow apartment. Olive green delivery sleeves with dark ribbed cuffs if visible. No UI, dialogue balloons, captions or graphic frames. Reference 2 is the production artwork for the one standardized large food-aid carton. Faithfully copy its wide horizontal rectangular corrugated kraft body, approximately 52 cm wide, 34 cm high and 29 cm deep, with a long front face about 1.5 times wider than it is high, shallow visible top, wide olive tape centered from top to front, small dark-green X5 in the upper-right, black handwritten Cyrillic EXACTLY «Выручаем», small subordinate dark-green Cyrillic «ФОНД ПРОДОВОЛЬСТВЕННОЙ ПОМОЩИ», and a sweeping green band low on the face with pale food icons. No random filler text. It is conspicuously bigger and wider than the old small parcel. Show the front face toward camera, scale realistically against adult hands, doors and furniture, with contact shadows. Do not copy the background from the carton reference. Preserve the standardized proportions and graphic placement shared across the series. Create the next comic moment in the EXACT same Ruslan private apartment as reference 1, from the visitor's viewpoint a small step farther back. Match his curly hair, eyebrows, lavender gray hoodie and pose with the blue right forearm brace held close to his chest. No backpack, no vest, no visible straps. His free LEFT hand raised visibly in a friendly wave, five natural fingers. A broad happy smile. Shared stairwell never visible. The delivery is complete: courier hands are out of view. The SINGLE same large 52 by 34 by 29 cm branded carton now firmly rests on the broad wooden console to the right in the apartment, fully supported with visible base and substantial weight. Keep inner-room doorway, helmet and left coat rack consistent. Exact same box design and body proportions as the handoff.",
+      "output": "src/assets/quests/frames/ruslan-thanks.webp",
+      "source": "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-a3fb72e7-4c29-4cb4-81c2-9318f6cdad4f.png"
+    },
+    "ruslan-road": {
+      "refs": [
+        "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-a063b935-2e67-4434-bed5-18464bed3373.png",
+        "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-a06379f2-6ae8-4023-9891-a162bb617982.png",
+        "E:/Startups/x5-city/media/car-sprites/car-player-x5-360.png"
+      ],
+      "prompt": "Portrait 4:5 single painted game illustration. Match the camera language, car size and framing of reference 1 (rear three-quarter view from slightly above human eye height of the exact white upper and green lower X5 courier compact crossover; car occupies lower third to half and is facing into the scene, camera a few meters behind). It is BEFORE ARRIVAL AT A DIFFERENT PLACE in the very same neighborhood: the ENTRANCE into the courtyard seen from outside the site, concrete arch through a red brick apartment block across the image upper middle, a public access street in foreground, then asphalt work just inside the opening. Use reference 2 only for the red brick entrance arch and physical repair barriers, do not duplicate its car orientation. One X5 vehicle stopped before the arch and facing the repaired driveway; nothing parked in front, clear sight to the barrier. A small asphalt crew visible well ahead, with a passable side sidewalk. Match tree foliage, rich afternoon light and layered gouache texture of reference 1. Use atlas reference 3 for proportions, branding and paint. No people in foreground, no letters, signs or UI.",
+      "output": "src/assets/quests/frames/ruslan-road.webp",
+      "referenceCopies": {
+        "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-a063b935-2e67-4434-bed5-18464bed3373.png": "src/assets/quests/frames/ruslan-cleared.webp",
+        "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-a06379f2-6ae8-4023-9891-a162bb617982.png": "art/quests/references/r2-inputs/ruslan-road.webp"
+      },
+      "source": "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-ea0f281d-e802-4e4b-93d8-5eea08c79a72.png"
+    },
+    "oksana-door": {
+      "refs": [
+        "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-61796e54-28b2-4e8a-ba0c-2ea723ccd87a.png",
+        "art/quests/references/food-box-style.png",
+        "src/assets/quests/avatars/oksana.png"
+      ],
+      "prompt": "Maintain the established quest visual style and character. Portrait 4:5 single illustration, clean hand-painted graphic novel, paper grain, warm amber and restrained green, modest lived-in Moscow apartment. Olive green delivery sleeves with dark ribbed cuffs if visible. No UI, dialogue balloons, captions or graphic frames. Reference 2 is the production artwork for the one standardized large food-aid carton. Faithfully copy its wide horizontal rectangular corrugated kraft body, approximately 52 cm wide, 34 cm high and 29 cm deep, with a long front face about 1.5 times wider than it is high, shallow visible top, wide olive tape centered from top to front, small dark-green X5 in the upper-right, black handwritten Cyrillic EXACTLY «Выручаем», small subordinate dark-green Cyrillic «ФОНД ПРОДОВОЛЬСТВЕННОЙ ПОМОЩИ», and a sweeping green band low on the face with pale food icons. No random filler text. It is conspicuously bigger and wider than the old small parcel. Show the front face toward camera, scale realistically against adult hands, doors and furniture, with contact shadows. Do not copy the background from the carton reference. Preserve the standardized proportions and graphic placement shared across the series. New shot from the courier's eye level. Oksana is STANDING UPRIGHT in the open door at the threshold of her own apartment. Match exact freckled face, orange knit sweater, cream apron, wooden pencil in her bun from reference 3. She smiles spontaneously, making eye contact as she reaches for ONE large box held by the courier's two hands. Apartment hall and kitchen glow behind, kids' sneakers below a broad low wooden bench along the right wall, edge of open door to the left lateral edge. Use the wide carton as clear foreground subject, roughly 65% of the frame width. Exactly one carton in view, no additional parcels. Face unobstructed. This shot is the first of a matching sequence in the same doorway.",
+      "output": "src/assets/quests/frames/oksana-door.webp",
+      "referenceCopies": {
+        "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-61796e54-28b2-4e8a-ba0c-2ea723ccd87a.png": "art/quests/references/r2-inputs/oksana-door.webp"
+      },
+      "source": "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-41180bc9-9f88-4b3e-a0f9-54d9fd1c79a4.png"
+    },
+    "oksana-door-pair": {
+      "refs": [
+        "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-41180bc9-9f88-4b3e-a0f9-54d9fd1c79a4.png",
+        "art/quests/references/food-box-style.png",
+        "src/assets/quests/avatars/oksana.png"
+      ],
+      "prompt": "Maintain the established quest visual style and character. Portrait 4:5 single illustration, clean hand-painted graphic novel, paper grain, warm amber and restrained green, modest lived-in Moscow apartment. Olive green delivery sleeves with dark ribbed cuffs if visible. No UI, dialogue balloons, captions or graphic frames. Reference 2 is the production artwork for the one standardized large food-aid carton. Faithfully copy its wide horizontal rectangular corrugated kraft body, approximately 52 cm wide, 34 cm high and 29 cm deep, with a long front face about 1.5 times wider than it is high, shallow visible top, wide olive tape centered from top to front, small dark-green X5 in the upper-right, black handwritten Cyrillic EXACTLY «Выручаем», small subordinate dark-green Cyrillic «ФОНД ПРОДОВОЛЬСТВЕННОЙ ПОМОЩИ», and a sweeping green band low on the face with pale food icons. No random filler text. It is conspicuously bigger and wider than the old small parcel. Show the front face toward camera, scale realistically against adult hands, doors and furniture, with contact shadows. Do not copy the background from the carton reference. Preserve the standardized proportions and graphic placement shared across the series. Continue the first-arrival image in reference 1, match exactly the doorway, warm kitchen, shoe bench, same Oksana and camera. Her smile brightens in delight at receiving TWO standardized same-size large branded cartons. She reaches for the near box held in the courier's hands in the lower foreground; the second already rests on the end of the wide bench just inside the threshold, entirely visible to the right, enough separation to count exactly TWO. Scale and proportions of each are identical in world space, the one farther away is smaller in perspective. No extra parcels. Both faces use the exact «Выручаем» branded graphic. Keep the woman's face comfortably above both cartons.",
+      "after": ["oksana-door"],
+      "output": "src/assets/quests/frames/oksana-door-pair.webp",
+      "source": "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-8f4df6c0-9e5a-4364-b0ab-6cc9d98d07c6.png",
+      "referenceCopies": {
+        "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-41180bc9-9f88-4b3e-a0f9-54d9fd1c79a4.png": "src/assets/quests/frames/oksana-door.webp"
+      }
+    },
+    "oksana-farewell-one": {
+      "refs": [
+        "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-41180bc9-9f88-4b3e-a0f9-54d9fd1c79a4.png",
+        "art/quests/references/food-box-style.png",
+        "src/assets/quests/avatars/oksana.png"
+      ],
+      "prompt": "Maintain the established quest visual style and character. Portrait 4:5 single illustration, clean hand-painted graphic novel, paper grain, warm amber and restrained green, modest lived-in Moscow apartment. Olive green delivery sleeves with dark ribbed cuffs if visible. No UI, dialogue balloons, captions or graphic frames. Reference 2 is the production artwork for the one standardized large food-aid carton. Faithfully copy its wide horizontal rectangular corrugated kraft body, approximately 52 cm wide, 34 cm high and 29 cm deep, with a long front face about 1.5 times wider than it is high, shallow visible top, wide olive tape centered from top to front, small dark-green X5 in the upper-right, black handwritten Cyrillic EXACTLY «Выручаем», small subordinate dark-green Cyrillic «ФОНД ПРОДОВОЛЬСТВЕННОЙ ПОМОЩИ», and a sweeping green band low on the face with pale food icons. No random filler text. It is conspicuously bigger and wider than the old small parcel. Show the front face toward camera, scale realistically against adult hands, doors and furniture, with contact shadows. Do not copy the background from the carton reference. Preserve the standardized proportions and graphic placement shared across the series. A moment after the transfer in the EXACT same doorway, camera, orange sweater, cream apron, pencil in updo, modest entry hall and warm kitchen. Oksana stands up straight at the door, now facing the visitor with a happy goodbye smile and waves or gently touches the door edge. Courier is empty-handed and not visible. The ONE large food carton is on the wide bench INSIDE the apartment behind her to the right, turned forward. Viewer can see it clearly behind her, realistic scale and exact packaging from ref 2. No parcels in the foreground, only one in the entire frame. Preserve floor, warm vignette, coat hooks, shoes and all architecture from reference 1.",
+      "after": ["oksana-door"],
+      "output": "src/assets/quests/frames/oksana-farewell-one.webp",
+      "source": "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-95ca6c2b-15d3-4efe-8ab4-6f2ae87fe45b.png",
+      "referenceCopies": {
+        "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-41180bc9-9f88-4b3e-a0f9-54d9fd1c79a4.png": "src/assets/quests/frames/oksana-door.webp"
+      }
+    },
+    "oksana-farewell-two": {
+      "refs": [
+        "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-8f4df6c0-9e5a-4364-b0ab-6cc9d98d07c6.png",
+        "art/quests/references/food-box-style.png",
+        "src/assets/quests/avatars/oksana.png"
+      ],
+      "prompt": "Maintain the established quest visual style and character. Portrait 4:5 single illustration, clean hand-painted graphic novel, paper grain, warm amber and restrained green, modest lived-in Moscow apartment. Olive green delivery sleeves with dark ribbed cuffs if visible. No UI, dialogue balloons, captions or graphic frames. Reference 2 is the production artwork for the one standardized large food-aid carton. Faithfully copy its wide horizontal rectangular corrugated kraft body, approximately 52 cm wide, 34 cm high and 29 cm deep, with a long front face about 1.5 times wider than it is high, shallow visible top, wide olive tape centered from top to front, small dark-green X5 in the upper-right, black handwritten Cyrillic EXACTLY «Выручаем», small subordinate dark-green Cyrillic «ФОНД ПРОДОВОЛЬСТВЕННОЙ ПОМОЩИ», and a sweeping green band low on the face with pale food icons. No random filler text. It is conspicuously bigger and wider than the old small parcel. Show the front face toward camera, scale realistically against adult hands, doors and furniture, with contact shadows. Do not copy the background from the carton reference. Preserve the standardized proportions and graphic placement shared across the series. A moment after the transfer in the EXACT same doorway, camera, orange sweater, cream apron, pencil in updo, modest entry hall and warm kitchen. Oksana stands at the left side of the threshold, facing visitor, delighted smile and a small friendly goodbye wave. Courier is empty-handed and not visible. Behind Oksana INSIDE her apartment across a wide low bench to the right sit exactly TWO large identical standardized cartons, side by side, clear space between them, fronts visible with realistic shadows and same packaging from ref 2. Both visible and countable. Foreground clear. Preserve warm atmosphere, floor, furnishings, open wood door and painted texture from ref 1.",
+      "after": ["oksana-door-pair"],
+      "output": "src/assets/quests/frames/oksana-farewell-two.webp",
+      "source": "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-fef0ffd2-0c93-436d-96ad-2c17f8c29239.png",
+      "referenceCopies": {
+        "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-8f4df6c0-9e5a-4364-b0ab-6cc9d98d07c6.png": "src/assets/quests/frames/oksana-door-pair.webp"
+      }
+    },
+    "lera-closed": {
+      "refs": [
+        "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-6ff01b48-2b17-421e-9ed5-035a63a8d6bf.png",
+        "art/quests/references/food-box-style.png",
+        "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-44e51610-bb65-4bfb-b5b6-3e972afa7c16.png"
+      ],
+      "prompt": "Maintain the established quest visual style and character. Portrait 4:5 single illustration, clean hand-painted graphic novel, paper grain, warm amber and restrained green, modest lived-in Moscow apartment. Olive green delivery sleeves with dark ribbed cuffs if visible. No UI, dialogue balloons, captions or graphic frames. Reference 2 is the production artwork for the one standardized large food-aid carton. Faithfully copy its wide horizontal rectangular corrugated kraft body, approximately 52 cm wide, 34 cm high and 29 cm deep, with a long front face about 1.5 times wider than it is high, shallow visible top, wide olive tape centered from top to front, small dark-green X5 in the upper-right, black handwritten Cyrillic EXACTLY «Выручаем», small subordinate dark-green Cyrillic «ФОНД ПРОДОВОЛЬСТВЕННОЙ ПОМОЩИ», and a sweeping green band low on the face with pale food icons. No random filler text. It is conspicuously bigger and wider than the old small parcel. Show the front face toward camera, scale realistically against adult hands, doors and furniture, with contact shadows. Do not copy the background from the carton reference. Preserve the standardized proportions and graphic placement shared across the series. Precisely edit reference 1's closed wooden door shot. The courier carries the parcel in both hands at lower foreground, now substantially bigger, about 75–80% of the frame width, hands at the sides with natural anatomy. Show the broad front and shallow top. Keep the doorbell and door handle visible. Preserve identical location, doorway, plant, closed door, rail and perspective. No person beyond the closed door.",
+      "output": "src/assets/quests/frames/lera-closed.webp",
+      "referenceCopies": {
+        "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-6ff01b48-2b17-421e-9ed5-035a63a8d6bf.png": "art/quests/references/r2-inputs/lera-closed.webp",
+        "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-44e51610-bb65-4bfb-b5b6-3e972afa7c16.png": "art/quests/references/r2-inputs/lera-door.webp"
+      },
+      "source": "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-2d740f5b-252d-442a-96bf-09731c67bf44.png"
+    },
+    "lera-door": {
+      "refs": [
+        "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-44e51610-bb65-4bfb-b5b6-3e972afa7c16.png",
+        "art/quests/references/food-box-style.png",
+        "src/assets/quests/avatars/lera.png"
+      ],
+      "prompt": "Maintain the established quest visual style and character. Portrait 4:5 single illustration, clean hand-painted graphic novel, paper grain, warm amber and restrained green, modest lived-in Moscow apartment. Olive green delivery sleeves with dark ribbed cuffs if visible. No UI, dialogue balloons, captions or graphic frames. Reference 2 is the production artwork for the one standardized large food-aid carton. Faithfully copy its wide horizontal rectangular corrugated kraft body, approximately 52 cm wide, 34 cm high and 29 cm deep, with a long front face about 1.5 times wider than it is high, shallow visible top, wide olive tape centered from top to front, small dark-green X5 in the upper-right, black handwritten Cyrillic EXACTLY «Выручаем», small subordinate dark-green Cyrillic «ФОНД ПРОДОВОЛЬСТВЕННОЙ ПОМОЩИ», and a sweeping green band low on the face with pale food icons. No random filler text. It is conspicuously bigger and wider than the old small parcel. Show the front face toward camera, scale realistically against adult hands, doors and furniture, with contact shadows. Do not copy the background from the carton reference. Preserve the standardized proportions and graphic placement shared across the series. Edit the existing shot of Lera receiving the delivery. Preserve Lera's face expression, wavy blond bob, dark T-shirt with single white swallow, gold hoops, desk and door jamb. The large reference box, wider than the recipient's torso, is held between Lera reaching under the side edges and the courier's two hands in green sleeves at the sides, about 70% of frame width. Keep enough space above for face and the white bird. Match the same perspective, lighting and color palette. Exactly one carton.",
+      "output": "src/assets/quests/frames/lera-door.webp",
+      "referenceCopies": {
+        "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-44e51610-bb65-4bfb-b5b6-3e972afa7c16.png": "art/quests/references/r2-inputs/lera-door.webp"
+      },
+      "source": "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-ba1c34a9-145d-4ccd-a095-a8dd8c4c2893.png"
+    },
+    "tamara-door": {
+      "refs": [
+        "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-47956569-c999-4be8-934f-9e69dc679686.png",
+        "art/quests/references/food-box-style.png",
+        "src/assets/quests/avatars/tamara.png"
+      ],
+      "prompt": "Maintain the established quest visual style and character. Portrait 4:5 single illustration, clean hand-painted graphic novel, paper grain, warm amber and restrained green, modest lived-in Moscow apartment. Olive green delivery sleeves with dark ribbed cuffs if visible. No UI, dialogue balloons, captions or graphic frames. Reference 2 is the production artwork for the one standardized large food-aid carton. Faithfully copy its wide horizontal rectangular corrugated kraft body, approximately 52 cm wide, 34 cm high and 29 cm deep, with a long front face about 1.5 times wider than it is high, shallow visible top, wide olive tape centered from top to front, small dark-green X5 in the upper-right, black handwritten Cyrillic EXACTLY «Выручаем», small subordinate dark-green Cyrillic «ФОНД ПРОДОВОЛЬСТВЕННОЙ ПОМОЩИ», and a sweeping green band low on the face with pale food icons. No random filler text. It is conspicuously bigger and wider than the old small parcel. Show the front face toward camera, scale realistically against adult hands, doors and furniture, with contact shadows. Do not copy the background from the carton reference. Preserve the standardized proportions and graphic placement shared across the series. Match the frame in reference 1, Tamara with silver streak, cheek and hair exactly as reference 3, plum sweater and checked kitchen towel. She stands in the doorway with a cup of steaming tea on the shelf and gently touches one side of the delivery box with her left hand, her other hand braces the door. In the foreground the courier holds the single big rectangular carton at both sides, horizontal front face toward camera. Those are the only four hands. Preserve furniture and framing. No other parcel.",
+      "output": "src/assets/quests/frames/tamara-door.webp",
+      "referenceCopies": {
+        "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-47956569-c999-4be8-934f-9e69dc679686.png": "art/quests/references/r2-inputs/tamara-door.webp"
+      },
+      "source": "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-96fb371d-b0b7-416a-94ef-51eeba4efea7.png"
+    },
+    "tamara-offer": {
+      "refs": [
+        "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-96fb371d-b0b7-416a-94ef-51eeba4efea7.png",
+        "art/quests/references/food-box-style.png",
+        "src/assets/quests/avatars/tamara.png"
+      ],
+      "prompt": "Maintain the established quest visual style and character. Portrait 4:5 single illustration, clean hand-painted graphic novel, paper grain, warm amber and restrained green, modest lived-in Moscow apartment. Olive green delivery sleeves with dark ribbed cuffs if visible. No UI, dialogue balloons, captions or graphic frames. Reference 2 is the production artwork for the one standardized large food-aid carton. Faithfully copy its wide horizontal rectangular corrugated kraft body, approximately 52 cm wide, 34 cm high and 29 cm deep, with a long front face about 1.5 times wider than it is high, shallow visible top, wide olive tape centered from top to front, small dark-green X5 in the upper-right, black handwritten Cyrillic EXACTLY «Выручаем», small subordinate dark-green Cyrillic «ФОНД ПРОДОВОЛЬСТВЕННОЙ ПОМОЩИ», and a sweeping green band low on the face with pale food icons. No random filler text. It is conspicuously bigger and wider than the old small parcel. Show the front face toward camera, scale realistically against adult hands, doors and furniture, with contact shadows. Do not copy the background from the carton reference. Preserve the standardized proportions and graphic placement shared across the series. Make the next shot clearly after the handoff in the SAME doorway in reference 1, with the same Tamara, silver streak, plum sweater, checked towel, shelf and plants. Courier is empty-handed and standing outside the apartment. Tamara has put the single large carton on a broad sideboard INSIDE the apartment behind her toward the left, branded front visible, well supported and believable household size. Tamara stands unencumbered a step farther inside and extends a small steaming cup toward the courier with an inviting smile. Her father is implied from the room, no other visible character. Different pose from receiving, same room and palette. Only one carton.",
+      "after": ["tamara-door"],
+      "output": "src/assets/quests/frames/tamara-offer.webp",
+      "source": "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-2e96a4ad-3081-4243-a6e2-e9bd3c56c80b.png",
+      "referenceCopies": {
+        "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-96fb371d-b0b7-416a-94ef-51eeba4efea7.png": "src/assets/quests/frames/tamara-door.webp"
+      }
+    },
+    "tamara-tea": {
+      "refs": [
+        "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-879d4230-91de-41d4-b431-b8fe7b832477.png",
+        "art/quests/references/food-box-style.png",
+        "src/assets/quests/avatars/tamara.png"
+      ],
+      "prompt": "Maintain the established quest visual style and character. Portrait 4:5 single illustration, clean hand-painted graphic novel, paper grain, warm amber and restrained green, modest lived-in Moscow apartment. Olive green delivery sleeves with dark ribbed cuffs if visible. No UI, dialogue balloons, captions or graphic frames. Reference 2 is the production artwork for the one standardized large food-aid carton. Faithfully copy its wide horizontal rectangular corrugated kraft body, approximately 52 cm wide, 34 cm high and 29 cm deep, with a long front face about 1.5 times wider than it is high, shallow visible top, wide olive tape centered from top to front, small dark-green X5 in the upper-right, black handwritten Cyrillic EXACTLY «Выручаем», small subordinate dark-green Cyrillic «ФОНД ПРОДОВОЛЬСТВЕННОЙ ПОМОЩИ», and a sweeping green band low on the face with pale food icons. No random filler text. It is conspicuously bigger and wider than the old small parcel. Show the front face toward camera, scale realistically against adult hands, doors and furniture, with contact shadows. Do not copy the background from the carton reference. Preserve the standardized proportions and graphic placement shared across the series. Continuity edit to reference 1. Keep the same kitchen, seated father, table, two mugs, Tamara, their pose and expressions. Replace the tiny parcel at the right edge of the table with the single large food-aid carton of reference 2. Fit the entire 52 cm wide carton securely on the right-hand side of the table or on a broad kitchen sideboard behind them, branded face turned toward camera. Keep both faces and tea mugs visible. One carton.",
+      "output": "src/assets/quests/frames/tamara-tea.webp",
+      "referenceCopies": {
+        "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-879d4230-91de-41d4-b431-b8fe7b832477.png": "art/quests/references/r2-inputs/tamara-tea.webp"
+      },
+      "source": "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-40281432-8105-43a5-9ef4-48c8f8265e28.png"
+    },
+    "pavel-door": {
+      "refs": [
+        "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-6ae47974-9c2b-44e5-86e6-d68867d6e3ad.png",
+        "art/quests/references/food-box-style.png",
+        "src/assets/quests/avatars/pavel.png"
+      ],
+      "prompt": "Maintain the established quest visual style and character. Portrait 4:5 single illustration, clean hand-painted graphic novel, paper grain, warm amber and restrained green, modest lived-in Moscow apartment. Olive green delivery sleeves with dark ribbed cuffs if visible. No UI, dialogue balloons, captions or graphic frames. Reference 2 is the production artwork for the one standardized large food-aid carton. Faithfully copy its wide horizontal rectangular corrugated kraft body, approximately 52 cm wide, 34 cm high and 29 cm deep, with a long front face about 1.5 times wider than it is high, shallow visible top, wide olive tape centered from top to front, small dark-green X5 in the upper-right, black handwritten Cyrillic EXACTLY «Выручаем», small subordinate dark-green Cyrillic «ФОНД ПРОДОВОЛЬСТВЕННОЙ ПОМОЩИ», and a sweeping green band low on the face with pale food icons. No random filler text. It is conspicuously bigger and wider than the old small parcel. Show the front face toward camera, scale realistically against adult hands, doors and furniture, with contact shadows. Do not copy the background from the carton reference. Preserve the standardized proportions and graphic placement shared across the series. Preserve composition, playful gesture of Pavel Ilyich inviting the cat off the worn stool, exact face, glasses, mustache, shoe shelf. Match cat to reference 3: dark chocolate-brown and charcoal mackerel tabby stripes, cream-white muzzle and bib, golden eyes, huge stocky cat, never ginger. Change parcel in front to the wide large graphic carton held LOW by courier’s hands in green sleeves so branding visible and cat recognizable above and to the right. Only one carton, no Dreamies, no other packaging.",
+      "output": "src/assets/quests/frames/pavel-door.webp",
+      "referenceCopies": {
+        "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-6ae47974-9c2b-44e5-86e6-d68867d6e3ad.png": "art/quests/references/r2-inputs/pavel-door.webp"
+      },
+      "source": "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-f3632e22-5bfa-4f34-8543-e8dd2da9fb27.png"
+    },
+    "pavel-delivered": {
+      "refs": [
+        "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-d85390fb-b5b1-4524-a4b9-e366f0db821b.png",
+        "art/quests/references/food-box-style.png",
+        "src/assets/quests/avatars/pavel.png"
+      ],
+      "prompt": "Maintain the established quest visual style and character. Portrait 4:5 single illustration, clean hand-painted graphic novel, paper grain, warm amber and restrained green, modest lived-in Moscow apartment. Olive green delivery sleeves with dark ribbed cuffs if visible. No UI, dialogue balloons, captions or graphic frames. Reference 2 is the production artwork for the one standardized large food-aid carton. Faithfully copy its wide horizontal rectangular corrugated kraft body, approximately 52 cm wide, 34 cm high and 29 cm deep, with a long front face about 1.5 times wider than it is high, shallow visible top, wide olive tape centered from top to front, small dark-green X5 in the upper-right, black handwritten Cyrillic EXACTLY «Выручаем», small subordinate dark-green Cyrillic «ФОНД ПРОДОВОЛЬСТВЕННОЙ ПОМОЩИ», and a sweeping green band low on the face with pale food icons. No random filler text. It is conspicuously bigger and wider than the old small parcel. Show the front face toward camera, scale realistically against adult hands, doors and furniture, with contact shadows. Do not copy the background from the carton reference. Preserve the standardized proportions and graphic placement shared across the series. Keep the apartment door, Pavel's kneeling pose, brown plaid vest, lights and camera. Box has been delivered. Replace the tiny parcel with one large branded carton on a broad sturdy wooden stool. Front faces viewer. Huge cat stands on floor next to stool, looks up. Exactly match reference 3, dark walnut brown, charcoal tabby stripes, cream-white muzzle and bib, golden eyes; no orange fur. No treats or pouch yet. One box and one cat.",
+      "output": "src/assets/quests/frames/pavel-delivered.webp",
+      "referenceCopies": {
+        "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-d85390fb-b5b1-4524-a4b9-e366f0db821b.png": "art/quests/references/r2-inputs/pavel-delivered.webp"
+      },
+      "source": "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-7b28d9c3-243a-4db3-be81-2f0e5c077ee1.png"
+    },
+    "pavel-gift": {
+      "refs": [
+        "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-d3bf4e97-b5c6-49a3-8a0f-06f83442f333.png",
+        "art/quests/references/food-box-style.png",
+        "src/assets/quests/avatars/pavel.png"
+      ],
+      "prompt": "Maintain the established quest visual style and character. Portrait 4:5 single illustration, clean hand-painted graphic novel, paper grain, warm amber and restrained green, modest lived-in Moscow apartment. Olive green delivery sleeves with dark ribbed cuffs if visible. No UI, dialogue balloons, captions or graphic frames. Reference 2 is the production artwork for the one standardized large food-aid carton. Faithfully copy its wide horizontal rectangular corrugated kraft body, approximately 52 cm wide, 34 cm high and 29 cm deep, with a long front face about 1.5 times wider than it is high, shallow visible top, wide olive tape centered from top to front, small dark-green X5 in the upper-right, black handwritten Cyrillic EXACTLY «Выручаем», small subordinate dark-green Cyrillic «ФОНД ПРОДОВОЛЬСТВЕННОЙ ПОМОЩИ», and a sweeping green band low on the face with pale food icons. No random filler text. It is conspicuously bigger and wider than the old small parcel. Show the front face toward camera, scale realistically against adult hands, doors and furniture, with contact shadows. Do not copy the background from the carton reference. Preserve the standardized proportions and graphic placement shared across the series. Keep doorway and exact Pavel, large branded delivery carton stays on sturdy stool. One huge dark walnut-brown, black-striped tabby with cream-white muzzle and bib and golden eyes matching reference 3; no orange. The courier’s ONE hand offers an ordinary original flat SEALED blue supermarket DREAMIES cat treats pouch, clearly labeled DREAMIES. Factory heat-sealed top with straight tear edge, cat illustration on packaging. NO ribbon, bow, knot, gift wrapping, gift bag or gift box. Pavel reaches to receive the flat packet. The pouch is small; carton is full-size and remains in the room. One carton, one pouch, one cat.",
+      "output": "src/assets/quests/frames/pavel-gift.webp",
+      "referenceCopies": {
+        "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-d3bf4e97-b5c6-49a3-8a0f-06f83442f333.png": "art/quests/references/r2-inputs/pavel-gift.webp"
+      },
+      "source": "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-b88ad80a-65a9-4ce2-8f1c-51bbfffdb6ae.png"
+    },
+    "pavel-store": {
+      "refs": [
+        "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-4502b0bb-766b-40b7-b422-71a201c59943.png"
+      ],
+      "prompt": "Continuity edit, portrait 4:5 of the same Russian neighborhood «Пятёрочка» checkout and exactly the same illustrated style. Remove the Dreamies pouch completely and reconstruct clean counter behind it. Instead show a natural close shot of a courier's olive-sleeved hand holding a generic bank card above the payment terminal. Pouch appears only in the next scene. Keep recognizable red and green existing «Пятёрочка» sign softly visible in background, same camera, lighting, style and subtle painted paper grain. No other visible text, no caption or UI.",
+      "output": "src/assets/quests/frames/pavel-store.webp",
+      "referenceCopies": {
+        "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-4502b0bb-766b-40b7-b422-71a201c59943.png": "art/quests/references/r2-inputs/pavel-store.webp"
+      },
+      "source": "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-80bc2e9b-976b-40a3-9302-81e60f5979c0.png"
+    }
+  }
+}
