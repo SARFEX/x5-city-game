@@ -487,20 +487,39 @@ button:disabled {
 }
 #change-stop {
   display: grid;
-  align-content: center;
-  justify-items: start;
-  row-gap: 0.125rem;
+  align-items: center;
+  gap: 0.45rem;
   inline-size: 100%;
   padding: 0.125rem;
   background: transparent;
   text-align: start;
   line-height: 1.15;
 }
+.route-copy {
+  display: grid;
+  min-inline-size: 0;
+  justify-items: start;
+  row-gap: 0.125rem;
+}
+#change-stop:has(#route-avatar:not([hidden])) {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+#route-avatar:not([hidden]) {
+  box-sizing: border-box;
+  inline-size: clamp(2.15rem, 11vw, 2.75rem);
+  block-size: auto;
+  aspect-ratio: 1;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--soft);
+  object-fit: cover;
+}
 .route-name {
   display: flex;
   align-items: center;
   gap: 0.25rem;
   font-weight: 800;
+  overflow-wrap: anywhere;
 }
 .route-chevron {
   box-sizing: border-box;

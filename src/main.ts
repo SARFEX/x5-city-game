@@ -15,6 +15,8 @@ import { endAtRouteMinute, startAtRoadPosition } from "./city/route-resume";
 import { createTrafficRoutes } from "./city/traffic-routes";
 import { CityScene, type DriveStop } from "./game/city-scene";
 import { createGameConfig } from "./game/config";
+import { createDeliveryBrief } from "./game/delivery-brief";
+import { questAvatarUrl } from "./game/quest-art";
 import { openQuestDialog, openQuestPreview } from "./game/quest-preview";
 import {
   type QuestState,
@@ -58,6 +60,12 @@ interface Trip {
   arrival: number;
 }
 
+interface StopPreview {
+  trip: Trip | null;
+  order: (typeof orders)[number] | undefined;
+  message: string;
+}
+
 const graph = createRoadGraph(roadData);
 const parent = element("#game");
 const header = element(".city-header");
@@ -70,6 +78,8 @@ const tripTitle = element("#trip-title");
 const routeRow = element(".route-row");
 const routeTitle = element("#route-title");
 const routeLabel = element("#route-label");
+const routeAvatar = element<HTMLImageElement>("#route-avatar");
+const routeCompleted = element("#route-completed");
 const changeStop = element<HTMLButtonElement>("#change-stop");
 const ordersButton = element<HTMLButtonElement>("#orders-toggle");
 const status = element<HTMLOutputElement>("#scene-status");
@@ -80,6 +90,7 @@ const duration = element("#trip-duration");
 const tripMinutes = element("#trip-minutes");
 const depart = element<HTMLButtonElement>("#depart");
 const departEta = element<HTMLTimeElement>("#depart-eta");
+const viewDelivery = element<HTMLButtonElement>("#view-delivery");
 const closeRoute = element<HTMLButtonElement>("#close-route");
 const stopDrive = element<HTMLButtonElement>("#stop-drive");
 const driveProgressPanel = element(".drive-progress");
@@ -96,7 +107,7 @@ let roadside: {
   resume?: { trip: Trip; remaining: DrivingRoute; graphOffset: number };
 } | null = null;
 let shift = createShift();
-let preview: Trip | null = null;
+let preview: StopPreview | null = null;
 let inProgress: Trip | null = null;
 let visit: QuestState | null = null;
 
@@ -105,6 +116,18 @@ const warehouseDialog = createWarehouseDialog((direction) => {
   if (next === shift) return;
   shift = next;
   renderShift();
+});
+
+const deliveryBrief = createDeliveryBrief(() => {
+  if (!preview?.order) return;
+  const { order } = preview;
+  deliveryBrief.close();
+  if (shift.at === order.id) {
+    closePreview();
+    if (shift.delivered[order.id] < order.boxes) openVisit(order.id, false);
+  } else {
+    departOnPreview();
+  }
 });
 
 function openWarehouse() {
@@ -234,40 +257,60 @@ function selectStop(stop: CityStop, focus = false) {
   if (inProgress || shift.endReason) return;
   menu.open = false;
   hud.closeOrders();
-  if (shift.at === stop.id) {
+  const order = orders.find(({ id }) => id === stop.id);
+  const atStop = shift.at === stop.id;
+  if (atStop && !order) {
     preview = null;
     scene.showRoute(null);
     status.value = `Машина здесь · ${stop.label}`;
     showCurrentStop(stop, focus);
     if (stop.id === "warehouse") openWarehouse();
-    else if (stop.id !== "store") openVisit(stop.id, false);
     return;
   }
 
   showTripPanel("preview", stop.label);
   routeLabel.textContent = stop.label;
-  const planned = planTrip(stop);
-  preview = planned?.route.segments.length ? planned : null;
-  const canDepart = Boolean(preview && canTravel(shift, preview.route.minutes));
-  const exactEta = preview ? formatExactTime(preview.arrival) : "";
+  const planned = atStop ? null : planTrip(stop);
+  const trip = planned?.route.segments.length ? planned : null;
+  const canDepart = Boolean(trip && canTravel(shift, trip.route.minutes));
+  const message = atStop
+    ? "Вы здесь"
+    : !trip
+      ? "До этой остановки нет проезда."
+      : canDepart
+        ? ""
+        : "Прибытие после закрытия смены";
+  preview = { trip, order, message };
+  const exactEta = trip ? formatExactTime(trip.arrival) : "";
   const eta = exactEta.slice(0, 5);
-  scene.showRoute(preview?.route ?? null);
+  scene.showRoute(trip?.route ?? null);
+  const avatar = order && questAvatarUrl(order.id);
+  routeAvatar.hidden = !avatar;
+  if (avatar) routeAvatar.src = avatar;
+  const complete = Boolean(order && shift.delivered[order.id] === order.boxes);
+  routeCompleted.hidden = !complete;
+  changeStop.setAttribute(
+    "aria-describedby",
+    complete
+      ? "route-completed trip-duration stop-preview"
+      : "trip-duration stop-preview",
+  );
+  viewDelivery.hidden = !order;
+  depart.hidden = Boolean(order);
   depart.disabled = !canDepart;
   departEta.dateTime = exactEta;
   departEta.textContent = eta ? ` к ${eta}` : "";
-  duration.hidden = !preview;
-  if (preview) tripMinutes.textContent = formatDuration(preview.route.minutes);
-  previewDetails.textContent = preview
-    ? canDepart
-      ? stopPreview(shift, stop, preview.arrival, true)
-      : "Прибытие после закрытия смены"
-    : "До этой остановки нет проезда.";
+  duration.hidden = !trip;
+  tripMinutes.textContent = trip ? formatDuration(trip.route.minutes) : "";
+  previewDetails.textContent =
+    message ||
+    (trip && !complete ? stopPreview(shift, stop, trip.arrival, true) : "");
   previewDetails.hidden = !previewDetails.textContent;
   status.value = eta
     ? canDepart
       ? `Прибытие в ${eta}`
       : `Прибытие в ${eta} · После закрытия смены`
-    : "До этой остановки нет проезда.";
+    : message;
   if (focus) routeTitle.focus({ preventScroll: true });
 }
 
@@ -304,6 +347,7 @@ function renderShift() {
   if (!shift.endReason) return;
   menu.open = false;
   preview = null;
+  deliveryBrief.close();
   hud.showStop(null);
   scene.showRoute(null);
 }
@@ -381,6 +425,7 @@ const hud = createShiftHud({
     const stop = cityStops.get(id);
     if (stop) selectStop(stop, true);
   },
+  onOpenVisit: (id) => openVisit(id, false),
   onAction: takeStopAction,
   onFinish: () => {
     shift = finishShift(shift);
@@ -464,9 +509,34 @@ tripPanel.addEventListener("keydown", (event) => {
   if (event.key === "Escape") closePreview();
 });
 
-depart.addEventListener("click", () => {
-  if (!preview || inProgress) return;
-  const trip = preview;
+viewDelivery.addEventListener("click", () => {
+  if (!preview?.order || inProgress || shift.endReason) return;
+  const { order, trip, message } = preview;
+  const atStop = shift.at === order.id;
+  const remaining = order.boxes - shift.delivered[order.id];
+  deliveryBrief.open(
+    {
+      id: order.id,
+      name: order.label,
+      address: order.address,
+      note: order.note,
+      remaining,
+      opensAt: order.opensAt,
+      complete: remaining === 0,
+      duration: trip ? formatDuration(trip.route.minutes) : null,
+      arrival: trip ? formatExactTime(trip.arrival) : null,
+      approach: trip?.approach ?? false,
+      action: atStop ? (remaining ? "Открыть встречу" : "На карту") : "Поехать",
+      enabled: atStop || Boolean(trip && canTravel(shift, trip.route.minutes)),
+      message: message || (remaining && shift.cargo === 0 ? "Кузов пуст" : ""),
+    },
+    viewDelivery,
+  );
+});
+
+function departOnPreview() {
+  const trip = preview?.trip;
+  if (!trip || inProgress) return;
   const next = leaveStop(shift, trip.destination.id, trip.route.minutes);
   if (next === shift) return;
   shift = next;
@@ -498,7 +568,8 @@ depart.addEventListener("click", () => {
   if (inProgress === trip) {
     stopDrive.focus({ preventScroll: true });
   }
-});
+}
+depart.addEventListener("click", departOnPreview);
 
 stopDrive.addEventListener("click", () => {
   if (!scene.stopDrive()) return;

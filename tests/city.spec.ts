@@ -1,20 +1,69 @@
 import { devices, expect, type Locator, test } from "@playwright/test";
-import { chooseStop } from "./city-controls";
+import {
+  chooseStop,
+  openDeliveryBrief,
+  openDeparture,
+  previewArrival,
+} from "./city-controls";
 
 const durationText = /^(?:меньше )?\d+ мин$/;
 const arrivalTimeout = 40_000;
 
-async function previewArrival(status: Locator): Promise<string> {
-  const eta = status.page().locator("#depart-eta");
-  await expect(eta).toHaveAttribute("datetime", /^\d{2}:\d{2}:\d{2}$/);
-  const arrival = (await eta.getAttribute("datetime")) ?? "";
-  await expect(status).toHaveText(`Прибытие в ${arrival.slice(0, 5)}`);
-  return arrival;
-}
-
 function readDriveProgress(progress: Locator): Promise<number> {
   return progress.evaluate((element) => (element as HTMLProgressElement).value);
 }
+
+test("карточки пяти получателей показывают адрес и расчёт маршрута без расхода времени", async ({
+  page,
+}) => {
+  test.slow();
+  const deliveries = [
+    ["tamara", "Тамара", "ул. Липовая, д. 14", "15:52", "13 мин"],
+    ["pavel", "Павел Ильич", "ул. Пушистиков, д. 5", "15:59", "20 мин"],
+    ["lera", "Лера", "ул. Левитана, д. 8", "15:56", "16 мин"],
+    ["ruslan", "Руслан", "Кирпичный пер., д. 9", "15:54", "14 мин"],
+    ["oksana", "Оксана", "ул. Тёплых Окон, д. 12", "16:00", "20 мин"],
+  ] as const;
+  await page.goto("/");
+  const time = page.locator("#city-time");
+  await expect(time).toBeVisible({ timeout: 25_000 });
+  await page.touchscreen.tap(366, 261); // Tamara's pin at the starting camera.
+  const viewDelivery = page.getByRole("button", { name: "Посмотреть" });
+
+  for (const [id, name, address, eta, duration] of deliveries) {
+    if (id !== "tamara") await chooseStop(page, id);
+    await expect(page.getByRole("heading", { name })).toBeVisible();
+    const avatar = page.locator("#route-avatar");
+    await expect(avatar).toBeVisible();
+    await expect(avatar).toHaveAttribute(
+      "src",
+      new RegExp(`/${id}(?:-[^/]+)?\\.png$`),
+    );
+    await expect(page.getByRole("button", { name: "Поехать" })).toBeHidden();
+    const brief = await openDeliveryBrief(page);
+    await expect(brief.getByRole("heading", { name })).toBeVisible();
+    await expect(brief.getByText(address, { exact: true })).toBeVisible();
+    await expect(brief.locator("#delivery-brief-avatar")).toHaveAttribute(
+      "src",
+      (await avatar.getAttribute("src")) ?? "",
+    );
+    await expect(brief.locator("#delivery-brief-hours")).toHaveText(
+      id === "oksana" ? "С 17:00" : "Всю смену",
+    );
+    await expect(brief.locator("#delivery-brief-arrival-label")).toHaveText(
+      id === "ruslan" ? "У въезда" : "Прибытие",
+    );
+    await expect(brief.locator("#delivery-brief-duration")).toHaveText(
+      duration,
+    );
+    await expect(brief.locator("#delivery-brief-arrival")).toHaveText(eta);
+    await expect(brief.locator("#delivery-brief-confirm")).toBeEnabled();
+    await brief.getByRole("button", { name: "Назад", exact: true }).click();
+    await expect(brief).toBeHidden();
+    await expect(viewDelivery).toBeFocused();
+    await expect(time).toHaveText("15:40");
+  }
+});
 
 test("превью и полная поездка используют одно время прибытия", async ({
   page,
@@ -41,10 +90,7 @@ test("превью и полная поездка используют одно 
   ).toBeVisible();
   await expect(time).toHaveText("15:40");
   await expect(page.locator("#trip-minutes")).toHaveText(durationText);
-  const eta = await previewArrival(status);
-  await expect(page.getByRole("button", { name: "Поехать" })).toHaveText(
-    `Поехать к ${eta.slice(0, 5)}`,
-  );
+  const eta = await previewArrival(page, "pavel");
   const zoomIn = page.getByRole("button", { name: "Приблизить" });
   await expect(zoomIn).toBeHidden();
   await page.locator("#shift-menu summary").press("Enter");
@@ -53,9 +99,11 @@ test("превью и полная поездка используют одно 
   await expect(zoomIn).toBeHidden();
   await page.getByRole("button", { name: "К машине" }).tap();
   await expect(time).toHaveText("15:40");
-  expect(await previewArrival(status)).toBe(eta);
+  expect(await previewArrival(page, "pavel")).toBe(eta);
 
-  await page.getByRole("button", { name: "Поехать" }).tap();
+  const { button: depart, arrival } = await openDeparture(page, "pavel");
+  expect(arrival).toBe(eta);
+  await depart.tap();
   await expect(status).toHaveText(`Прибытие в ${eta.slice(0, 5)}`);
   await expect(chooser).toBeHidden();
   await expect(progress).toBeVisible();
@@ -83,10 +131,9 @@ test("после фоновой паузы поездка завершается
   await chooseStop(page, "pavel");
   const time = page.locator("#city-time");
   const status = page.locator("#scene-status");
-  const eta = await previewArrival(status);
+  const { button: depart, arrival: eta } = await openDeparture(page, "pavel");
   const duration = (await page.locator("#trip-minutes").textContent()) ?? "";
   expect(duration).toMatch(durationText);
-  const depart = page.locator("#depart");
   await depart.tap();
   await depart.dispatchEvent("click");
   const lifecycle = await page.context().newCDPSession(page);
@@ -113,7 +160,7 @@ test("после фоновой паузы поездка завершается
   const afterDelivery = (await time.getAttribute("datetime")) ?? "";
   await chooseStop(page, "warehouse");
   await expect(page.locator("#trip-minutes")).toHaveText(duration);
-  const returnEta = await previewArrival(status);
+  const returnEta = await previewArrival(page, "warehouse");
   expect(returnEta > eta).toBe(true);
   await expect(time).toHaveAttribute("datetime", afterDelivery);
 });
@@ -154,7 +201,7 @@ test.describe("iPhone с уменьшенным движением", () => {
     await expect(time).toHaveText("15:40");
 
     await chooseStop(page, "store");
-    const eta = await previewArrival(status);
+    const eta = await previewArrival(page, "store");
     const progress = page.locator("#drive-progress");
     const depart = page.getByRole("button", { name: "Поехать" });
     const stop = page.getByRole("button", { name: "Стоп", exact: true });
@@ -165,7 +212,7 @@ test.describe("iPhone с уменьшенным движением", () => {
     await expect(status).toHaveText(/^Остановились ·/);
     await expect(time).not.toHaveAttribute("datetime", eta);
     await chooseStop(page, "store");
-    expect(await previewArrival(status)).toBe(eta);
+    expect(await previewArrival(page, "store")).toBe(eta);
     await depart.tap();
     await expect(status).toHaveText("Прибыли · Пятёрочка", {
       timeout: arrivalTimeout,
@@ -186,7 +233,7 @@ test("Стоп фиксирует частичное время и позвол�
   await chooseStop(page, "pavel");
   const time = page.locator("#city-time");
   const status = page.locator("#scene-status");
-  const depart = page.getByRole("button", { name: "Поехать" });
+  const { button: depart } = await openDeparture(page, "pavel");
   const stop = page.getByRole("button", { name: "Стоп", exact: true });
   const progress = page.locator("#drive-progress");
   await depart.tap();
@@ -209,10 +256,13 @@ test("Стоп фиксирует частичное время и позвол�
   const stoppedAt = await time.getAttribute("datetime");
   await chooseStop(page, "warehouse");
   await expect(page.locator("#trip-minutes")).toHaveText(durationText);
-  const eta = await previewArrival(status);
+  const { button: returnToWarehouse, arrival: eta } = await openDeparture(
+    page,
+    "warehouse",
+  );
   await page.getByRole("button", { name: "К машине" }).tap();
   expect(await time.getAttribute("datetime")).toBe(stoppedAt);
-  await depart.tap();
+  await returnToWarehouse.tap();
   await expect(status).toHaveText("Прибыли · Склад X5", {
     timeout: arrivalTimeout,
   });
@@ -229,14 +279,15 @@ test("повторные остановки и осмотр другого ма�
   await chooseStop(page, "pavel");
   const status = page.locator("#scene-status");
   const time = page.locator("#city-time");
-  const depart = page.getByRole("button", { name: "Поехать" });
   const stop = page.getByRole("button", { name: "Стоп", exact: true });
   const progress = page.locator("#drive-progress");
-  const originalEta = await previewArrival(status);
+  const originalEta = await previewArrival(page, "pavel");
   let progressBeforeStop = 0;
   for (let i = 0; i < 2; i++) {
     const start = await time.getAttribute("datetime");
     if (!start) throw new Error("У часов нет начального времени");
+    const { button: depart, arrival } = await openDeparture(page, "pavel");
+    expect(arrival).toBe(originalEta);
     const departureProgress = await depart.evaluate((button) => {
       (button as HTMLButtonElement).click();
       return document.querySelector<HTMLProgressElement>("#drive-progress")
@@ -250,10 +301,11 @@ test("повторные остановки и осмотр другого ма�
     await expect(status).toHaveText(/^Остановились/);
     await expect(progress).toBeHidden();
     await chooseStop(page, "lera");
-    expect(await previewArrival(status)).not.toBe(originalEta);
+    expect(await previewArrival(page, "lera")).not.toBe(originalEta);
     await chooseStop(page, "pavel");
-    expect(await previewArrival(status)).toBe(originalEta);
+    expect(await previewArrival(page, "pavel")).toBe(originalEta);
   }
+  const { button: depart } = await openDeparture(page, "pavel");
   await depart.tap();
   await expect(status).toHaveText("Прибыли · Павел Ильич", {
     timeout: arrivalTimeout,
@@ -267,7 +319,7 @@ test("щипок и смена ориентации сохраняют прев�
   await page.goto("/");
   await chooseStop(page, "pavel");
   const canvas = page.locator("#game canvas");
-  const eta = await previewArrival(page.getByRole("status"));
+  const eta = await previewArrival(page, "pavel");
   const before = await canvas.screenshot();
   const touch = await page.context().newCDPSession(page);
   await touch.send("Input.dispatchTouchEvent", {
@@ -298,7 +350,7 @@ test("щипок и смена ориентации сохраняют прев�
   ).toBeVisible();
   await expect(page.locator("#city-time")).toHaveText("15:40");
   await expect(page.locator("#trip-minutes")).toHaveText(durationText);
-  expect(await previewArrival(page.getByRole("status"))).toBe(eta);
+  expect(await previewArrival(page, "pavel")).toBe(eta);
 });
 
 test("повторное нажатие прицела плавно возвращает начальный масштаб при уменьшенном движении", async ({

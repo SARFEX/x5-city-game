@@ -6,7 +6,8 @@ export type StopId = "warehouse" | "store" | OrderId;
 interface Order {
   id: OrderId;
   label: string;
-  landmark: string;
+  address: string;
+  note: string;
   boxes: number;
   opensAt?: number;
 }
@@ -24,22 +25,37 @@ export const orders: readonly Order[] = [
   {
     id: "oksana",
     label: "Оксана",
-    landmark: "Пятиэтажка у булочной",
+    address: "ул. Тёплых Окон, д. 12",
+    note: "Я дома с пяти. Если получится привезти обе коробки сразу, будет очень кстати",
     boxes: 2,
     opensAt: 17 * 60,
   },
   {
     id: "tamara",
     label: "Тамара",
-    landmark: "Дом у автобусного кольца",
+    address: "ул. Липовая, д. 14",
+    note: "Поднимитесь, пожалуйста, до квартиры. Надолго оставить папу одного не могу",
     boxes: 1,
   },
-  { id: "lera", label: "Лера", landmark: "Дом возле сквера", boxes: 1 },
-  { id: "ruslan", label: "Руслан", landmark: "Двор красных домов", boxes: 1 },
+  {
+    id: "lera",
+    label: "Лера",
+    address: "ул. Левитана, д. 8",
+    note: "Напишите, когда будете у двери, пожалуйста. Домофон я не слышу",
+    boxes: 1,
+  },
+  {
+    id: "ruslan",
+    label: "Руслан",
+    address: "Кирпичный пер., д. 9",
+    note: "Я на первом этаже, буду дома. Спасибо, что заедете",
+    boxes: 1,
+  },
   {
     id: "pavel",
     label: "Павел Ильич",
-    landmark: "Дом за МГУ",
+    address: "ул. Пушистиков, д. 5",
+    note: "Я дома. Звоните. За приёмку отвечаю лично",
     boxes: 1,
   },
 ];

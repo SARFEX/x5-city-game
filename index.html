@@ -90,16 +90,22 @@
                 aria-labelledby="route-label change-stop-label"
                 aria-describedby="trip-duration stop-preview"
               >
-                <span class="route-name">
-                  <span id="route-label">Остановка</span>
-                  <i class="route-chevron" aria-hidden="true"></i>
-                </span>
-                <span id="change-stop-label" class="visually-hidden"
-                  >Выбрать другой адрес</span
-                >
-                <span id="trip-duration" hidden>
-                  <span class="visually-hidden">В пути </span
-                  ><strong id="trip-minutes"></strong>
+                <img id="route-avatar" width="44" height="44" alt="" hidden>
+                <span class="route-copy">
+                  <span class="route-name">
+                    <span id="route-label">Остановка</span>
+                    <i class="route-chevron" aria-hidden="true"></i>
+                  </span>
+                  <span id="change-stop-label" class="visually-hidden"
+                    >Выбрать другой адрес</span
+                  >
+                  <span id="trip-duration" hidden>
+                    <span class="visually-hidden">В пути </span
+                    ><strong id="trip-minutes"></strong>
+                  </span>
+                  <span id="route-completed" class="delivery-completed" hidden
+                    >Выполнено</span
+                  >
                 </span>
               </button>
             </h2>
@@ -110,6 +116,17 @@
               aria-describedby="stop-preview"
             >
               Поехать<time id="depart-eta"></time>
+            </button>
+            <button
+              type="button"
+              id="view-delivery"
+              class="delivery-brief-action"
+              aria-haspopup="dialog"
+              aria-controls="delivery-brief"
+              aria-expanded="false"
+              hidden
+            >
+              Посмотреть
             </button>
             <button
               type="button"
@@ -317,6 +334,74 @@
         <section id="order-list" aria-label="Список заказов">
           <h3>Доставить</h3>
         </section>
+      </div>
+    </dialog>
+
+    <dialog
+      id="delivery-brief"
+      class="delivery-brief"
+      aria-labelledby="delivery-brief-title"
+    >
+      <header class="delivery-brief__letterhead">
+        <h2 id="delivery-brief-title" tabindex="-1">Лист доставки</h2>
+        <span class="delivery-brief__brand">Выручаем</span>
+      </header>
+      <div class="delivery-brief__person">
+        <img id="delivery-brief-avatar" width="84" height="84" alt="">
+        <div>
+          <h3 id="delivery-brief-recipient">Получатель</h3>
+          <p id="delivery-brief-address"></p>
+          <span id="delivery-brief-completed" class="delivery-completed" hidden
+            >Выполнено</span
+          >
+        </div>
+      </div>
+      <dl
+        id="delivery-brief-order"
+        class="delivery-brief__details"
+        aria-label="Данные заказа"
+      >
+        <div>
+          <dt>К передаче</dt>
+          <dd id="delivery-brief-cargo"></dd>
+        </div>
+        <div>
+          <dt>Приём</dt>
+          <dd id="delivery-brief-hours"></dd>
+        </div>
+      </dl>
+      <section
+        id="delivery-brief-note"
+        class="delivery-brief__note"
+        aria-labelledby="delivery-brief-note-title"
+      >
+        <h3 id="delivery-brief-note-title">Записка получателя</h3>
+        <blockquote id="delivery-brief-note-copy"></blockquote>
+      </section>
+      <dl
+        id="delivery-brief-trip"
+        class="delivery-brief__details delivery-brief__trip"
+        aria-label="Время поездки"
+      >
+        <div>
+          <dt>В пути</dt>
+          <dd id="delivery-brief-duration"></dd>
+        </div>
+        <div>
+          <dt id="delivery-brief-arrival-label">Прибытие</dt>
+          <dd><time id="delivery-brief-arrival"></time></dd>
+        </div>
+      </dl>
+      <p id="delivery-brief-message" hidden></p>
+      <div class="delivery-brief__actions">
+        <button type="button" id="delivery-brief-back">Назад</button>
+        <button
+          type="button"
+          id="delivery-brief-confirm"
+          class="delivery-brief-action"
+        >
+          <span>Поехать</span><span aria-hidden="true">→</span>
+        </button>
       </div>
     </dialog>
 

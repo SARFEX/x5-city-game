@@ -3,6 +3,7 @@ import {
   type ActionId,
   cargoCapacity,
   type getStopActions,
+  type OrderId,
   orders,
   progress,
   type Shift,
@@ -72,6 +73,7 @@ export function stopPreview(
 
 export function createShiftHud(handlers: {
   onSelect: (id: CityStop["id"]) => void;
+  onOpenVisit: (id: OrderId) => void;
   onAction: (id: ActionId) => void;
   onFinish: () => void;
   onRestart: () => void;
@@ -179,7 +181,7 @@ export function createShiftHud(handlers: {
         order.id === "lera" && count < order.boxes
           ? ` · ${leraArrivalNote}`
           : "";
-      description.textContent = `${order.landmark} · ${status}${opens}${contact}`;
+      description.textContent = `${order.address} · ${status}${opens}${contact}`;
       card.setAttribute(
         "aria-current",
         shift.at === order.id ? "location" : "false",
@@ -247,13 +249,14 @@ export function createShiftHud(handlers: {
     details.textContent = text ?? "";
     details.hidden = !text;
     commands.replaceChildren();
-    if (!atWarehouse && stop.id !== "store") {
+    const id = stop.id;
+    if (id !== "warehouse" && id !== "store") {
       const row = document.createElement("div");
       const button = document.createElement("button");
       button.type = "button";
       button.className = "primary-button";
       button.textContent = "Открыть встречу";
-      button.addEventListener("click", () => handlers.onSelect(stop.id));
+      button.addEventListener("click", () => handlers.onOpenVisit(id));
       row.append(button);
       commands.append(row);
     }

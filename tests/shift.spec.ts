@@ -6,7 +6,7 @@ import {
   test,
 } from "@playwright/test";
 import type { StopId } from "../src/game/shift";
-import { chooseStop } from "./city-controls";
+import { chooseStop, openDeliveryBrief, openDeparture } from "./city-controls";
 
 const handOff = "Передать коробку";
 const toMap = "На карту";
@@ -14,14 +14,29 @@ const toMap = "На карту";
 // Whole shifts include several animated trips through city traffic.
 test.describe.configure({ timeout: 300_000 });
 
-async function travel(page: Page, destination: StopId) {
+async function travel(
+  page: Page,
+  destination: StopId,
+  { completed = false } = {},
+) {
   await chooseStop(page, destination);
   const status = page.locator("#scene-status");
-  const eta =
-    (await page.locator("#depart-eta").getAttribute("datetime")) ?? "";
-  expect(eta).toMatch(/^\d{2}:\d{2}:\d{2}$/);
+  if (completed) {
+    await expect(page.locator("#route-completed")).toBeVisible();
+    await expect(page.locator("#route-completed")).toHaveText("Выполнено");
+  }
+  const { button: depart, arrival: eta } = await openDeparture(
+    page,
+    destination,
+  );
+  if (completed) {
+    await expect(page.locator("#delivery-brief-completed")).toBeVisible();
+    await expect(page.locator("#delivery-brief-completed")).toHaveText(
+      "Выполнено",
+    );
+  }
   await expect(status).toHaveText(`Прибытие в ${eta.slice(0, 5)}`);
-  await page.getByRole("button", { name: "Поехать" }).click();
+  await depart.click();
   await expect(status).toHaveText(
     destination === "ruslan" ? "Подъезжаем · Руслан" : /^Прибыли ·/,
     { timeout: 60_000 },
@@ -233,18 +248,20 @@ test("заказы, складская догрузка и частичный и
   const list = page.getByRole("region", { name: "Список заказов" });
   await expect(list.getByRole("button")).toHaveCount(5);
   await expect(
-    list.getByRole("button", { name: /Павел Ильич.*Дом за МГУ/ }),
+    list.getByRole("button", { name: /Павел Ильич.*ул\. Пушистиков, д\. 5/ }),
   ).toBeVisible();
   await list
     .getByRole("button", {
-      name: /Оксана.*Пятиэтажка у булочной.*0 из 2.*17:00/,
+      name: /Оксана.*ул\. Тёплых Окон, д\. 12.*0 из 2.*17:00/,
     })
     .click();
   await expect(page.getByRole("heading", { name: "Оксана" })).toBeFocused();
   await expect(page.locator("#stop-preview")).toHaveText("Принимает с 17:00");
-  await expect(page.getByRole("button", { name: "Поехать" })).toHaveText(
-    "Поехать к 16:00",
+  const firstBrief = await openDeliveryBrief(page);
+  await expect(firstBrief.locator("#delivery-brief-arrival")).toHaveText(
+    "16:00",
   );
+  await firstBrief.getByRole("button", { name: "Назад", exact: true }).click();
   const change = page.getByRole("button", {
     name: /Оксана Выбрать другой адрес/i,
   });
@@ -279,6 +296,9 @@ test("заказы, складская догрузка и частичный и
   await expect(page.locator("#cargo-count")).toHaveText("2 из 2");
   expect(await currentTime(page)).toBe(timeAtPavel);
   await chooseStop(page, "pavel");
+  await (await openDeliveryBrief(page))
+    .getByRole("button", { name: "Открыть встречу", exact: true })
+    .click();
   await handOffToPavel(page);
   await expect(encounter(page).locator('img[src*="pavel-yard"]')).toBeVisible();
   const beforePurchase = await currentTime(page);
@@ -320,9 +340,19 @@ test("заказы, складская догрузка и частичный и
   await expect(page.locator(".cargo-slot.is-filled")).toHaveCount(1);
   await expect(page.locator("#order-progress")).toHaveText("1/5");
   await chooseStop(page, "pavel");
-  await expect(encounter(page)).toContainText("Заказ выполнен");
-  await choice(page, toMap).click();
-  await expect(encounter(page)).toBeHidden();
+  await expect(page.locator("#route-completed")).toBeVisible();
+  await expect(page.locator("#route-completed")).toHaveText("Выполнено");
+  const completedBrief = await openDeliveryBrief(page);
+  await expect(
+    completedBrief.locator("#delivery-brief-completed"),
+  ).toBeVisible();
+  await expect(completedBrief.locator("#delivery-brief-completed")).toHaveText(
+    "Выполнено",
+  );
+  await completedBrief
+    .getByRole("button", { name: toMap, exact: true })
+    .click();
+  await expect(completedBrief).toBeHidden();
   expect(await currentTime(page)).toBe(beforePurchase + 300);
   await travel(page, "warehouse");
   await expect(warehouse).toBeVisible();
@@ -363,6 +393,13 @@ test("заказы, складская догрузка и частичный и
   await loadWarehouse(page, 1);
   await expect(time).toHaveAttribute("datetime", stockTime);
 
+  await travel(page, "pavel", { completed: true });
+  await expect(encounter(page)).toContainText("Заказ выполнен");
+  await choice(page, toMap).click();
+  const finishTime = await time.getAttribute("datetime");
+  await expect(page.locator("#cargo-count")).toHaveText("2 из 2");
+  await expect(page.locator("#order-progress")).toHaveText("1/5");
+
   const finish = page.getByRole("button", { name: "Завершить смену" });
   const dialog = page.getByRole("dialog", { name: "Завершить смену?" });
   await expect(finish).toBeHidden();
@@ -371,7 +408,7 @@ test("заказы, складская догрузка и частичный и
   await expect(dialog).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
-  expect(await time.getAttribute("datetime")).toBe(stockTime);
+  expect(await time.getAttribute("datetime")).toBe(finishTime);
   await finish.click();
   await dialog.getByRole("button", { name: "Завершить", exact: true }).click();
   await expect(page.locator("#result-summary")).toContainText(
@@ -402,6 +439,9 @@ test("две передачи Оксане за разные визиты зак
   await expect(encounter(page)).toBeHidden();
   expect(await currentTime(page)).toBe(approach);
   await chooseStop(page, "ruslan");
+  await (await openDeliveryBrief(page))
+    .getByRole("button", { name: "Открыть встречу", exact: true })
+    .click();
   await expect(encounter(page)).toContainText("дорогу укладывают");
   await choice(page, /Подъехать с другого входа.*2 мин/).click();
   expect(await currentTime(page)).toBe(approach + 2 * 60);
@@ -435,6 +475,9 @@ test("две передачи Оксане за разные визиты зак
   ).toBeVisible();
   await page.getByRole("button", { name: "Закрыть список" }).click();
   await chooseStop(page, "oksana");
+  await (await openDeliveryBrief(page))
+    .getByRole("button", { name: "Открыть встречу", exact: true })
+    .click();
   await expect(encounter(page)).toContainText(
     "Вторая коробка — в следующий визит",
   );
