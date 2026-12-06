@@ -1,17 +1,21 @@
 .quest-action {
+  --action-surface: #fffdf7;
+  --action-hover: #f4f8eb;
+  --action-edge: #d9dbcb;
+  --action-ink: #253f32;
   box-sizing: border-box;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 0.55rem;
+  gap: 0.6rem;
   inline-size: 100%;
   min-block-size: 3rem;
-  padding: 0.54rem 0.72rem;
-  border: 1px solid #cfcbbd;
-  border-radius: 0.78rem;
-  background: #fffcf3;
-  box-shadow: 0 1px 0 #34281a13;
-  color: #27392d;
+  padding: 0.54rem 0.82rem;
+  border: 1px solid var(--action-edge);
+  border-radius: 0.72rem;
+  background: var(--action-surface);
+  box-shadow: 0 2px 0 #35271414;
+  color: var(--action-ink);
   font: inherit;
   font-size: clamp(0.9rem, 3.5vw, 0.98rem);
   font-weight: 820;
@@ -21,17 +25,18 @@
 }
 
 .quest-action[data-variant="quiet"] {
-  border-color: #dfdbce;
-  background: #f5f2e8;
+  --action-surface: #e9e7db;
+  --action-hover: #e4e9da;
+  --action-edge: #d7d8ca;
+  --action-ink: #374d40;
   box-shadow: none;
-  color: #47594d;
-  font-weight: 760;
 }
 
 .quest-action[data-variant="primary"] {
-  border-color: #245d3d;
-  background: #245d3d;
-  color: #fffdfa;
+  --action-surface: #dcebc9;
+  --action-hover: #cfe4b9;
+  --action-edge: #bdceab;
+  --action-ink: #223f29;
 }
 
 .quest-action:focus-visible {
@@ -49,13 +54,12 @@
 }
 
 .quest-action:hover:enabled {
-  border-color: #668371;
-  background: #f2f5eb;
+  border-color: #94ab92;
+  background: var(--action-hover);
 }
 
-.quest-action[data-variant="primary"]:hover:enabled {
-  border-color: #1b4b30;
-  background: #1b4b30;
+.quest-action:active:enabled {
+  box-shadow: inset 0 1px 2px #35271424;
 }
 
 .quest-action__label {
@@ -66,10 +70,10 @@
 .quest-action__cost {
   display: inline-flex;
   align-items: center;
-  gap: 0.28rem;
-  padding: 0.29rem 0.42rem;
-  border-radius: 0.44rem;
-  background: #e8ece0;
+  gap: 0.32rem;
+  padding: 0.16rem 0 0.16rem 0.56rem;
+  border-inline-start: 1px solid #45685138;
+  color: #375e48;
   font-size: 0.79rem;
   font-weight: 860;
   font-variant-numeric: tabular-nums;
@@ -77,19 +81,15 @@
   white-space: nowrap;
 }
 
-.quest-action[data-variant="primary"] .quest-action__cost {
-  background: #ffffff28;
-}
-
 .quest-action:disabled .quest-action__cost {
-  background: #e9e6db;
+  color: inherit;
 }
 
 .quest-action__clock {
   position: relative;
   flex: none;
-  inline-size: 0.86rem;
-  block-size: 0.86rem;
+  inline-size: 0.84rem;
+  block-size: 0.84rem;
   border: 1.5px solid currentColor;
   border-radius: 50%;
 }
