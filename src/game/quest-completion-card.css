@@ -1,0 +1,124 @@
+.quest-completion {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.quest-completion__hero {
+  display: grid;
+  justify-items: center;
+  padding: 1rem 0.75rem 0.9rem;
+  border: 1px solid #c9dabf;
+  border-radius: 0.85rem;
+  background: radial-gradient(ellipse at 50% 5%, #f5f6db, #e1ecd5 80%);
+  color: #245236;
+  text-align: center;
+}
+
+.quest-completion__avatar {
+  display: block;
+  inline-size: clamp(3.75rem, 22vw, 5rem);
+  block-size: auto;
+  aspect-ratio: 1;
+  margin-block-end: 0.5rem;
+  border: 3px solid #fffdf7;
+  border-radius: 28%;
+  background: #e9dfc4;
+  box-shadow: 0 3px 8px #31472c28;
+  object-fit: cover;
+}
+
+.quest-completion h2,
+.quest-completion h3,
+.quest-completion p {
+  margin: 0;
+}
+
+.quest-completion__hero h2 {
+  font-size: clamp(1.25rem, 6vw, 1.65rem);
+  font-weight: 930;
+  line-height: 1.1;
+}
+
+.quest-completion__hero p {
+  margin-block-start: 0.2rem;
+  color: #365b41;
+  font-size: 0.95rem;
+  font-weight: 780;
+}
+
+.quest-completion__bonus {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.45rem 0.75rem;
+  border: 1px solid #e5c780;
+  border-radius: 0.68rem;
+  background: #fff0c8;
+  color: #70430a;
+  font-size: 0.9rem;
+  font-weight: 850;
+}
+
+.quest-completion__star {
+  flex: none;
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  background: #a96111;
+  clip-path: polygon(
+    50% 0,
+    65% 34%,
+    100% 38%,
+    74% 62%,
+    81% 98%,
+    50% 81%,
+    19% 98%,
+    26% 62%,
+    0 38%,
+    35% 34%
+  );
+}
+
+.quest-completion__remaining {
+  padding: 0.65rem 0.8rem;
+  border: 1px solid #e4ddcd;
+  border-radius: 0.7rem;
+  background: var(--header);
+}
+
+.quest-completion__remaining h3 {
+  font-size: 0.94rem;
+  font-weight: 860;
+}
+
+.quest-completion__list {
+  list-style: none;
+  margin: 0.3rem 0 0;
+  padding: 0;
+  font-size: 0.86rem;
+}
+
+.quest-completion__list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 0.4rem;
+  padding-block: 0.25rem;
+  font-weight: 760;
+}
+
+.quest-completion__list li + li {
+  border-block-start: 1px solid #ede8da;
+}
+
+.quest-completion__list li span:last-child {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.quest-completion__continue {
+  grid-template-columns: minmax(0, 1fr);
+  text-align: center;
+}

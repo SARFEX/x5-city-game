@@ -44,6 +44,21 @@ function choice(page: Page, name: string | RegExp) {
   });
 }
 
+async function openCompletion(page: Page, action = toMap) {
+  await choice(page, action).click();
+  const card = encounter(page).locator(".quest-completion");
+  await expect(
+    card.getByRole("heading", { name: "Задача выполнена" }),
+  ).toBeVisible();
+  return card;
+}
+
+async function completeVisit(page: Page, action = toMap) {
+  await openCompletion(page, action);
+  await choice(page, toMap).click();
+  await expect(encounter(page)).toBeHidden();
+}
+
 async function currentTime(page: Page) {
   const value =
     (await page.locator("#city-time").getAttribute("datetime")) ?? "";
@@ -103,7 +118,7 @@ async function handOffToTamara(page: Page, stayForTea = false) {
     await expect(encounter(page)).toContainText("Хорошей дороги!");
     expect(await currentTime(page)).toBe(deliveredAt);
   }
-  await choice(page, toMap).click();
+  await completeVisit(page);
 }
 
 async function handOffToLera(page: Page, greet = false) {
@@ -132,7 +147,6 @@ async function handOffToLera(page: Page, greet = false) {
     )
     .toBeGreaterThan(0);
   expect(await currentTime(page)).toBe(arrived + 60);
-  await choice(page, toMap).click();
 }
 
 async function loadWarehouse(page: Page, count: number) {
@@ -281,11 +295,37 @@ test("заказы, складская догрузка и частичный и
   );
   await expect(encounter(page).locator('img[src*="pavel-gift"]')).toBeVisible();
   expect(await currentTime(page)).toBe(beforePurchase + 300);
+  const card = await openCompletion(page);
+  await expect(
+    card.getByRole("heading", { name: "Задача выполнена" }),
+  ).toBeFocused();
+  await expect(card.getByText("Павел Ильич", { exact: true })).toBeVisible();
+  await expect(
+    card.getByText("Остались задания", { exact: true }),
+  ).toBeVisible();
+  await expect(card.getByRole("listitem")).toHaveCount(4);
+  await expect(
+    card.getByRole("listitem").filter({ hasText: "Оксана" }),
+  ).toContainText("2 коробки");
+  await expect(card.getByText("+1 бонусное очко", { exact: true })).toHaveCount(
+    0,
+  );
+  await expect
+    .poll(() =>
+      card.locator("img").evaluate((img: HTMLImageElement) => img.naturalWidth),
+    )
+    .toBeGreaterThan(0);
   await choice(page, toMap).click();
+  expect(await currentTime(page)).toBe(beforePurchase + 300);
   await expect(page.locator("#car-location")).toHaveText("Павел Ильич");
   await expect(page.locator("#cargo-count")).toHaveText("1 из 2");
   await expect(page.locator(".cargo-slot.is-filled")).toHaveCount(1);
   await expect(page.locator("#order-progress")).toHaveText("1/5");
+  await chooseStop(page, "pavel");
+  await expect(encounter(page)).toContainText("Заказ выполнен");
+  await choice(page, toMap).click();
+  await expect(encounter(page)).toBeHidden();
+  expect(await currentTime(page)).toBe(beforePurchase + 300);
   await travel(page, "warehouse");
   await expect(warehouse).toBeVisible();
   const filledShelfSlot = warehouse
@@ -374,11 +414,11 @@ test("две передачи Оксане за разные визиты зак
   await choice(page, "Дальше").click();
   await expect(encounter(page)).toContainText("Потеряно 7 минут");
   expect(await currentTime(page)).toBe(approach + 9 * 60);
-  await choice(page, toMap).click();
+  await completeVisit(page);
   await expect(page.locator("#car-location")).toHaveText("Руслан");
   await travel(page, "pavel");
   await handOffToPavel(page);
-  await choice(page, "Закончить").click();
+  await completeVisit(page, "Закончить");
   await travel(page, "warehouse");
   await loadWarehouse(page, 2);
   await travel(page, "tamara");
@@ -386,6 +426,7 @@ test("две передачи Оксане за разные визиты зак
   await travel(page, "oksana");
   await handOffAtApartment(page);
   await choice(page, toMap).click();
+  await expect(encounter(page)).toBeHidden();
   await expect(page.locator("#cargo-count")).toHaveText("0 из 2");
   await expect(page.locator(".cargo-slot.is-filled")).toHaveCount(0);
   await expect(page.locator("#order-progress")).toHaveText("3/5");
@@ -409,11 +450,25 @@ test("две передачи Оксане за разные визиты зак
   ).toBeDisabled();
   await travel(page, "lera");
   await handOffToLera(page, true);
+  const remainingCard = await openCompletion(page);
+  await expect(remainingCard.getByRole("listitem")).toHaveCount(1);
+  await expect(
+    remainingCard.getByRole("listitem").filter({ hasText: "Оксана" }),
+  ).toContainText("1 коробка");
+  await choice(page, toMap).click();
   await travel(page, "oksana");
   await handOffAtApartment(page);
   await expect(encounter(page)).toContainText("Спасибо вам! Счастливо!");
   await expect(page.locator("#result-summary")).toBeHidden();
-  await choice(page, "К итогам").click();
+  const card = await openCompletion(page, "К итогам");
+  await expect(
+    card.getByText("Все задания выполнены", { exact: true }),
+  ).toBeVisible();
+  await expect(card.getByText("+1 бонусное очко", { exact: true })).toHaveCount(
+    0,
+  );
+  await expect(page.locator("#result-summary")).toBeHidden();
+  await choice(page, "К итогам смены").click();
   await expect(
     page.getByRole("heading", { name: "Все заказы доставлены" }),
   ).toBeVisible();
@@ -431,19 +486,19 @@ test("пешая встреча с Русланом и первая достав
   await handOffToTamara(page, true);
   await travel(page, "pavel");
   await handOffToPavel(page);
-  await choice(page, "Закончить").click();
+  await completeVisit(page, "Закончить");
   await travel(page, "warehouse");
   await loadWarehouse(page, 2);
   await travel(page, "ruslan");
   const approach = await currentTime(page);
   await choice(page, /Припарковаться и донести.*5 мин/).click();
   await choice(page, handOff).click();
-  await choice(page, toMap).click();
-  await expect(encounter(page)).toBeHidden();
+  await completeVisit(page);
   await expect(page.locator("#car-location")).toHaveText("Руслан");
   expect(await currentTime(page)).toBe(approach + 5 * 60);
   await travel(page, "lera");
   await handOffToLera(page);
+  await completeVisit(page);
   await travel(page, "store");
   await stopAction(page, /^Получить две коробки/);
   await travel(page, "oksana");
@@ -451,7 +506,15 @@ test("пешая встреча с Русланом и первая достав
   await handOffAtApartment(page, "Передать обе коробки");
   await expect(encounter(page)).toContainText("Хорошей дороги!");
   await expect(page.locator("#result-summary")).toBeHidden();
-  await choice(page, "К итогам").click();
+  const card = await openCompletion(page, "К итогам");
+  await expect(
+    card.getByText("Все задания выполнены", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    card.getByText("+1 бонусное очко", { exact: true }),
+  ).toBeVisible();
+  await expect(page.locator("#result-summary")).toBeHidden();
+  await choice(page, "К итогам смены").click();
   await expect(page.locator("#result-summary")).toContainText(
     "Заказы 5/5 · Коробки 6/6",
   );

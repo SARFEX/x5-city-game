@@ -2,7 +2,11 @@ import {
   createQuestActionButton,
   formatQuestDuration,
 } from "../../src/game/quest-action";
-import { questArtDescription, questArtUrl } from "../../src/game/quest-art";
+import {
+  questArtDescription,
+  questArtUrl,
+  questAvatarUrl,
+} from "../../src/game/quest-art";
 import {
   chooseQuestAction,
   QUEST_END_MINUTE,
@@ -27,10 +31,6 @@ const people: Record<QuestId, { name: string; visit: string }> = {
   pavel: { name: "Павел Ильич", visit: "Угощение для кота" },
 };
 
-const portraits = import.meta.glob<string>(
-  "../../src/assets/quests/avatars/*.png",
-  { eager: true, import: "default", query: "?url" },
-);
 function element<T extends HTMLElement>(id: string): T {
   const match = document.getElementById(id);
   if (!match) throw new Error(`Missing quest workbench element: ${id}`);
@@ -234,10 +234,6 @@ function selectPreset() {
   startVisit(preset.input);
 }
 
-function portraitUrl(id: QuestId) {
-  return portraits[`../../src/assets/quests/avatars/${id}.png`];
-}
-
 function renderMessage({ title, topMessage }: QuestView) {
   sceneMessage.hidden = !topMessage;
   sceneMessageSender.textContent = topMessage ? `Сообщение · ${title}` : "";
@@ -341,7 +337,7 @@ function addPerson(id: QuestId) {
   button.className = "person";
   button.setAttribute("aria-label", person.name);
   const picture = document.createElement("img");
-  const portrait = portraitUrl(id);
+  const portrait = questAvatarUrl(id);
   if (portrait) picture.src = portrait;
   picture.alt = "";
   picture.width = 52;

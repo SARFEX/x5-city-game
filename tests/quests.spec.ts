@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { getQuestCompletion } from "../src/game/quest-completion";
 import {
   chooseQuestAction,
   QUEST_END_MINUTE,
@@ -9,8 +10,65 @@ import {
   reopenQuest,
   startQuest,
 } from "../src/game/quests";
+import { createShift } from "../src/game/shift";
 
 const afternoon = 17 * 60 + 10;
+
+test("карточка доставки показывает остаток заданий и бонус только этого визита", () => {
+  const deliveries = { ...createShift().delivered, pavel: 1, oksana: 1 };
+  const visit = startQuest({ id: "lera", minute: afternoon, cargo: 1 });
+  const handed = choose(choose(visit, "text"), "silent");
+  expect(getQuestCompletion(visit, handed, deliveries)).toBeNull();
+  const exit = choose(handed, "map");
+  expect(getQuestCompletion(visit, exit, deliveries)).toEqual({
+    id: "lera",
+    name: "Лера",
+    bonus: 0,
+    remaining: [
+      { id: "oksana", name: "Оксана", boxes: 1 },
+      { id: "tamara", name: "Тамара", boxes: 1 },
+      { id: "ruslan", name: "Руслан", boxes: 1 },
+    ],
+  });
+  const reopened = reopenQuest(exit);
+  expect(
+    getQuestCompletion(reopened, choose(reopened, "map"), deliveries),
+  ).toBeNull();
+});
+
+test("итог визита появляется после полного заказа и показывает пустой список после последней доставки", () => {
+  const deliveries = { oksana: 0, lera: 1, ruslan: 1, tamara: 1, pavel: 1 };
+  const partial = startQuest({
+    id: "oksana",
+    minute: afternoon,
+    cargo: 1,
+    lastDelivery: true,
+  });
+  expect(
+    getQuestCompletion(
+      partial,
+      choose(choose(reachRecipient(partial), "give"), "map"),
+      deliveries,
+    ),
+  ).toBeNull();
+  expect(
+    getQuestCompletion(partial, choose(partial, "map"), deliveries),
+  ).toBeNull();
+
+  const pair = startQuest({
+    id: "oksana",
+    minute: afternoon,
+    cargo: 2,
+    lastDelivery: true,
+  });
+  const exit = choose(choose(reachRecipient(pair), "give-two"), "results");
+  expect(getQuestCompletion(pair, exit, deliveries)).toEqual({
+    id: "oksana",
+    name: "Оксана",
+    bonus: 1,
+    remaining: [],
+  });
+});
 
 function option(state: QuestState, id: string) {
   const action = questView(state).actions.find((action) => action.id === id);

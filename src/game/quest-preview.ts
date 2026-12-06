@@ -1,5 +1,7 @@
 import { createQuestActionButton } from "./quest-action";
 import { questArtDescription, questArtUrl } from "./quest-art";
+import { getQuestCompletion } from "./quest-completion";
+import { createQuestCompletionCard } from "./quest-completion-card";
 import {
   chooseQuestAction,
   type QuestArt,
@@ -7,7 +9,7 @@ import {
   questView,
   startQuest,
 } from "./quests";
-import { orders } from "./shift";
+import { createShift, orders, type Shift } from "./shift";
 import "./quest-frame.css";
 import "./quest-preview.css";
 
@@ -24,19 +26,20 @@ export function openQuestPreview(id: string, returnFocus: HTMLElement) {
       minute: 17 * 60 + 10,
       cargo: order.boxes === 2 ? 2 : 1,
     }),
-    { returnFocus },
+    { returnFocus, deliveries: createShift().delivered },
   );
 }
 
 interface QuestDialogOptions {
   returnFocus: HTMLElement;
+  deliveries: Shift["delivered"];
   onProgress?: (next: QuestState) => void;
   onExit?: (next: QuestState) => void;
 }
 
 export function openQuestDialog(
   initial: QuestState,
-  { returnFocus, onProgress, onExit }: QuestDialogOptions,
+  { returnFocus, deliveries, onProgress, onExit }: QuestDialogOptions,
 ): HTMLDialogElement {
   let state = initial;
   const dialog = document.createElement("dialog");
@@ -153,8 +156,26 @@ export function openQuestDialog(
         if (next === state) return;
         state = next;
         onProgress?.(next);
-        if (next.exit) dialog.close();
-        else render(questView(next).art !== view.art, action.id);
+        if (!next.exit) {
+          render(questView(next).art !== view.art, action.id);
+          return;
+        }
+        const completion = getQuestCompletion(initial, next, deliveries);
+        if (!completion) {
+          dialog.close();
+          return;
+        }
+        const height = dialog.getBoundingClientRect().height;
+        heightTransition?.cancel();
+        requestedImage = null;
+        const card = createQuestCompletionCard(completion, next.exit, () => {
+          dialog.close();
+        });
+        dialog.replaceChildren(card);
+        dialog.setAttribute("aria-labelledby", "quest-completion-title");
+        if (!reduceMotion.matches) resizeFrom(height);
+        dialog.scrollTop = 0;
+        card.querySelector<HTMLElement>("h2")?.focus({ preventScroll: true });
       });
       actions.append(button);
       if (action.disabledReason) {
@@ -166,19 +187,20 @@ export function openQuestDialog(
       }
     }
 
-    if (animate) {
-      const height = dialog.getBoundingClientRect().height;
-      if (height !== previousHeight) {
-        heightTransition = dialog.animate(
-          [{ height: `${previousHeight}px` }, { height: `${height}px` }],
-          { duration: slideDuration, easing: slideEasing },
-        );
-      }
-    }
+    if (animate) resizeFrom(previousHeight);
     if (resetScroll) {
       dialog.scrollTo({ top: 0, behavior: animate ? "smooth" : "auto" });
     }
     (focusTarget ?? frame).focus({ preventScroll: true });
+  }
+
+  function resizeFrom(previousHeight: number) {
+    const height = dialog.getBoundingClientRect().height;
+    if (height === previousHeight) return;
+    heightTransition = dialog.animate(
+      [{ height: `${previousHeight}px` }, { height: `${height}px` }],
+      { duration: slideDuration, easing: slideEasing },
+    );
   }
 
   document.body.append(dialog);

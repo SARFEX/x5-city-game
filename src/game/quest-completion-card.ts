@@ -1,0 +1,83 @@
+import { createQuestActionButton } from "./quest-action";
+import { questAvatarUrl } from "./quest-art";
+import type { QuestCompletion } from "./quest-completion";
+import "./quest-completion-card.css";
+
+export function createQuestCompletionCard(
+  completion: QuestCompletion,
+  exit: "map" | "results",
+  onContinue: () => void,
+): HTMLElement {
+  const card = document.createElement("div");
+  card.className = "quest-completion";
+
+  const hero = document.createElement("header");
+  hero.className = "quest-completion__hero";
+  const avatarUrl = questAvatarUrl(completion.id);
+  if (avatarUrl) {
+    const avatar = document.createElement("img");
+    avatar.className = "quest-completion__avatar";
+    avatar.src = avatarUrl;
+    avatar.alt = "";
+    avatar.width = 80;
+    avatar.height = 80;
+    hero.append(avatar);
+  }
+  const heading = document.createElement("h2");
+  heading.id = "quest-completion-title";
+  heading.tabIndex = -1;
+  heading.textContent = "Задача выполнена";
+  const recipient = document.createElement("p");
+  recipient.textContent = completion.name;
+  hero.append(heading, recipient);
+  card.append(hero);
+
+  if (completion.bonus > 0) {
+    const bonus = document.createElement("p");
+    bonus.className = "quest-completion__bonus";
+    const star = document.createElement("span");
+    star.className = "quest-completion__star";
+    star.setAttribute("aria-hidden", "true");
+    const label =
+      completion.bonus === 1
+        ? "+1 бонусное очко"
+        : `Бонусные очки +${completion.bonus}`;
+    bonus.append(star, label);
+    card.append(bonus);
+  }
+
+  const remaining = document.createElement("section");
+  remaining.className = "quest-completion__remaining";
+  const listTitle = document.createElement("h3");
+  listTitle.textContent = completion.remaining.length
+    ? "Остались задания"
+    : "Все задания выполнены";
+  remaining.append(listTitle);
+
+  if (completion.remaining.length) {
+    const list = document.createElement("ul");
+    list.className = "quest-completion__list";
+    list.setAttribute("role", "list");
+    for (const { name, boxes } of completion.remaining) {
+      const item = document.createElement("li");
+      const label = document.createElement("span");
+      label.textContent = name;
+      const count = document.createElement("span");
+      count.textContent = `${boxes} ${boxes === 1 ? "коробка" : "коробки"}`;
+      item.append(label, count);
+      list.append(item);
+    }
+    remaining.append(list);
+  }
+  card.append(remaining);
+
+  const continueButton = createQuestActionButton(
+    { id: "next", label: exit === "map" ? "На карту" : "К итогам смены" },
+    { emphasis: true },
+  );
+  continueButton.classList.add("quest-completion__continue");
+  continueButton.addEventListener("click", onContinue, { once: true });
+  card.append(continueButton);
+
+  return card;
+}

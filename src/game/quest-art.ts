@@ -1,4 +1,12 @@
+import type { OrderId } from "./shift";
+
 const frames = import.meta.glob<string>("../assets/quests/frames/*.webp", {
+  eager: true,
+  import: "default",
+  query: "?url",
+});
+
+const portraits = import.meta.glob<string>("../assets/quests/avatars/*.png", {
   eager: true,
   import: "default",
   query: "?url",
@@ -46,4 +54,8 @@ export function questArtUrl(art: string): string | undefined {
 
 export function questArtDescription(art: string): string {
   return descriptions[art] ?? "";
+}
+
+export function questAvatarUrl(id: OrderId): string | undefined {
+  return portraits[`../assets/quests/avatars/${id}.png`];
 }

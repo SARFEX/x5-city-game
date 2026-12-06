@@ -211,6 +211,7 @@ function openVisit(id: OrderId, firstVisit: boolean) {
 
   openQuestDialog(visit, {
     returnFocus: ordersButton,
+    deliveries: shift.delivered,
     onProgress: (next) => {
       visit = next;
       shift = applyQuestProgress(shift, next);
