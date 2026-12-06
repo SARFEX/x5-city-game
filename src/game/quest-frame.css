@@ -3,12 +3,16 @@
   z-index: 1;
   inset-block-start: 4%;
   inset-inline: 5%;
-  padding: clamp(0.52rem, 2vw, 0.9rem) clamp(0.65rem, 2vw, 1rem);
-  border: 1px solid #fef7db;
-  border-radius: 0.8rem;
-  background: #fffaf0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.18rem 0.38rem;
+  padding: 0.38rem 0.58rem 0.44rem;
+  border: 1px solid #fffdf5;
+  border-radius: 0.75rem;
+  background: #fffaf2f5;
   color: #20392b;
-  box-shadow: 0 3px 12px #1d231963;
+  box-shadow: 0 2px 9px #1d23194d;
   text-align: start;
 }
 
@@ -16,31 +20,26 @@
   display: none;
 }
 
-.quest-frame__message::after {
-  position: absolute;
-  inset-block-end: -0.36rem;
-  inset-inline-start: 1.1rem;
-  width: 0.65rem;
-  height: 0.65rem;
-  transform: rotate(45deg);
-  border-block-end: 1px solid #fef7db;
-  border-inline-end: 1px solid #fef7db;
-  background: inherit;
+.quest-frame__message::before {
+  inline-size: 1.15rem;
+  block-size: 1.15rem;
+  border-radius: 50%;
+  background: #e6dac2 url("../assets/quests/avatars/ruslan.png") center / cover;
   content: "";
 }
 
 .quest-frame__sender {
-  display: block;
-  margin-block-end: 0.12rem;
   color: #265d3d;
-  font-size: clamp(0.72rem, 2.5vw, 0.84rem);
-  font-weight: 920;
+  font-size: 0.78rem;
+  font-weight: 900;
+  line-height: 1.15;
 }
 
 .quest-frame__text {
+  grid-column: 1 / -1;
   margin: 0;
-  font-size: clamp(0.86rem, 3.5vw, 1.04rem);
-  font-weight: 760;
-  line-height: 1.34;
+  font-size: clamp(0.83rem, 3vw, 0.94rem);
+  font-weight: 720;
+  line-height: 1.25;
   overflow-wrap: anywhere;
 }
