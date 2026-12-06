@@ -4,26 +4,18 @@
 }
 
 .quest-completion__hero {
-  display: grid;
-  justify-items: center;
-  padding: 1rem 0.75rem 0.9rem;
-  border: 1px solid #c9dabf;
-  border-radius: 0.85rem;
-  background: radial-gradient(ellipse at 50% 5%, #f5f6db, #e1ecd5 80%);
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.22rem 0.2rem;
   color: #245236;
-  text-align: center;
 }
 
 .quest-completion__avatar {
   display: block;
-  inline-size: clamp(3.75rem, 22vw, 5rem);
-  block-size: auto;
-  aspect-ratio: 1;
-  margin-block-end: 0.5rem;
-  border: 3px solid #fffdf7;
-  border-radius: 28%;
+  flex: none;
+  border-radius: 50%;
   background: #e9dfc4;
-  box-shadow: 0 3px 8px #31472c28;
   object-fit: cover;
 }
 
@@ -34,36 +26,36 @@
 }
 
 .quest-completion__hero h2 {
-  font-size: clamp(1.25rem, 6vw, 1.65rem);
+  font-size: clamp(1.15rem, 5.5vw, 1.45rem);
   font-weight: 930;
   line-height: 1.1;
 }
 
 .quest-completion__hero p {
-  margin-block-start: 0.2rem;
-  color: #365b41;
-  font-size: 0.95rem;
+  margin-block-end: 0.22rem;
+  color: #4f6355;
+  font-size: 0.84rem;
   font-weight: 780;
 }
 
 .quest-completion__bonus {
   display: flex;
+  justify-self: start;
   align-items: center;
-  justify-content: center;
-  gap: 0.45rem;
-  padding: 0.45rem 0.75rem;
-  border: 1px solid #e5c780;
-  border-radius: 0.68rem;
+  gap: 0.38rem;
+  padding: 0.3rem 0.55rem;
+  border-radius: 0.6rem;
   background: #fff0c8;
   color: #70430a;
-  font-size: 0.9rem;
+  font-size: 0.8rem;
+  line-height: 1.22;
   font-weight: 850;
 }
 
 .quest-completion__star {
   flex: none;
-  inline-size: 1.25rem;
-  block-size: 1.25rem;
+  inline-size: 0.92rem;
+  block-size: 0.92rem;
   background: #a96111;
   clip-path: polygon(
     50% 0,
@@ -79,10 +71,15 @@
   );
 }
 
+.quest-completion__points {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  font-weight: 950;
+}
+
 .quest-completion__remaining {
   padding: 0.65rem 0.8rem;
-  border: 1px solid #e4ddcd;
-  border-radius: 0.7rem;
+  border-block: 1px solid #e4ddcd;
   background: var(--header);
 }
 

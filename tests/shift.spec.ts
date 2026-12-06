@@ -307,9 +307,7 @@ test("заказы, складская догрузка и частичный и
   await expect(
     card.getByRole("listitem").filter({ hasText: "Оксана" }),
   ).toHaveText("Оксана");
-  await expect(card.getByText("+1 бонусное очко", { exact: true })).toHaveCount(
-    0,
-  );
+  await expect(card.locator(".quest-completion__bonus")).toHaveCount(0);
   await expect
     .poll(() =>
       card.locator("img").evaluate((img: HTMLImageElement) => img.naturalWidth),
@@ -464,9 +462,7 @@ test("две передачи Оксане за разные визиты зак
   await expect(
     card.getByText("Все задания выполнены", { exact: true }),
   ).toBeVisible();
-  await expect(card.getByText("+1 бонусное очко", { exact: true })).toHaveCount(
-    0,
-  );
+  await expect(card.locator(".quest-completion__bonus")).toHaveCount(0);
   await expect(page.locator("#result-summary")).toBeHidden();
   await choice(page, "К итогам смены").click();
   await expect(
@@ -510,9 +506,11 @@ test("пешая встреча с Русланом и первая достав
   await expect(
     card.getByText("Все задания выполнены", { exact: true }),
   ).toBeVisible();
+  const bonus = card.locator(".quest-completion__bonus");
   await expect(
-    card.getByText("+1 бонусное очко", { exact: true }),
+    bonus.getByText("Бонус за своевременную доставку", { exact: true }),
   ).toBeVisible();
+  await expect(bonus.getByText("+1", { exact: true })).toBeVisible();
   await expect(page.locator("#result-summary")).toBeHidden();
   await choice(page, "К итогам смены").click();
   await expect(page.locator("#result-summary")).toContainText(

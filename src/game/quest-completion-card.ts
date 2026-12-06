@@ -3,6 +3,14 @@ import { questAvatarUrl } from "./quest-art";
 import type { QuestCompletion } from "./quest-completion";
 import "./quest-completion-card.css";
 
+const bonusLabels: Record<QuestCompletion["id"], string> = {
+  oksana: "Бонус за своевременную доставку",
+  tamara: "Бонус за тёплую встречу",
+  lera: "Бонус за сообщение по приезде",
+  ruslan: "Бонус за доставку во время ремонта",
+  pavel: "Бонус за гостинец для Васьки",
+};
+
 export function createQuestCompletionCard(
   completion: QuestCompletion,
   exit: "map" | "results",
@@ -19,8 +27,8 @@ export function createQuestCompletionCard(
     avatar.className = "quest-completion__avatar";
     avatar.src = avatarUrl;
     avatar.alt = "";
-    avatar.width = 80;
-    avatar.height = 80;
+    avatar.width = 52;
+    avatar.height = 52;
     hero.append(avatar);
   }
   const heading = document.createElement("h2");
@@ -29,7 +37,9 @@ export function createQuestCompletionCard(
   heading.textContent = "Задача выполнена";
   const recipient = document.createElement("p");
   recipient.textContent = completion.name;
-  hero.append(heading, recipient);
+  const heroText = document.createElement("div");
+  heroText.append(recipient, heading);
+  hero.append(heroText);
   card.append(hero);
 
   if (completion.bonus > 0) {
@@ -38,11 +48,12 @@ export function createQuestCompletionCard(
     const star = document.createElement("span");
     star.className = "quest-completion__star";
     star.setAttribute("aria-hidden", "true");
-    const label =
-      completion.bonus === 1
-        ? "+1 бонусное очко"
-        : `Бонусные очки +${completion.bonus}`;
-    bonus.append(star, label);
+    const label = document.createElement("span");
+    label.textContent = bonusLabels[completion.id];
+    const points = document.createElement("span");
+    points.className = "quest-completion__points";
+    points.textContent = `+${completion.bonus}`;
+    bonus.append(star, label, " ", points);
     card.append(bonus);
   }
 
