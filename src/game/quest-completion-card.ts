@@ -5,10 +5,10 @@ import "./quest-completion-card.css";
 
 const bonusLabels: Record<QuestCompletion["id"], string> = {
   oksana: "Бонус за своевременную доставку",
-  tamara: "Бонус за тёплую встречу",
-  lera: "Бонус за сообщение по приезде",
-  ruslan: "Бонус за доставку во время ремонта",
-  pavel: "Бонус за гостинец для Васьки",
+  tamara: "Бонус за тёплое общение",
+  lera: "Бонус за внимательность",
+  ruslan: "Бонус за правильный выбор",
+  pavel: "Бонус от пушистого Васьки 🐾",
 };
 
 export function createQuestCompletionCard(
