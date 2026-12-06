@@ -25,6 +25,7 @@ export type QuestArt =
   | "oksana-farewell-two"
   | "lera-closed"
   | "lera-door"
+  | "lera-delivered"
   | "tamara-closed"
   | "tamara-door"
   | "tamara-offer"
@@ -387,7 +388,8 @@ export function questView(state: QuestState): QuestView {
           label: knockLabels[state.knockAttempts % knockLabels.length],
           minutes: 1,
         },
-        { id: "text", label: "Написать сообщение" },
+        { id: "text", label: "Написать сообщение", minutes: 1 },
+        ...(fitsShift(state, 1) ? [] : [map]),
       );
     case "lera-door":
       return render(
@@ -400,7 +402,7 @@ export function questView(state: QuestState): QuestView {
     case "lera-delivered":
       return render(
         state,
-        "lera-door",
+        "lera-delivered",
         state.outcome ?? "Коробка передана.",
         exit,
       );
@@ -557,7 +559,11 @@ export function chooseQuestAction(
       };
     }
     case "text":
-      return { ...updated, phase: "lera-door", outcome: undefined };
+      return {
+        ...updated,
+        phase: isClosed(updated.minute) ? "closed" : "lera-door",
+        outcome: undefined,
+      };
     case "greet":
     case "silent":
       return {
@@ -565,7 +571,7 @@ export function chooseQuestAction(
         phase: "lera-delivered",
         outcome:
           action.id === "greet"
-            ? "Доставщик громко говорит: «Здравствуйте, Лера!»\nЛера подхватывает коробку. «Здравствуйте! Спасибо»."
+            ? "Доставщик громко говорит: «Здравствуйте, Лера!»\nЛера подхватывает коробку, кивает и улыбается."
             : "Доставщик улыбается, кивает и протягивает коробку. Лера принимает её обеими руками.",
       };
     case "queue": {

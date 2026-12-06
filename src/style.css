@@ -126,7 +126,9 @@ button:disabled {
   z-index: 1;
   box-sizing: border-box;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  grid-template-columns:
+    minmax(max-content, 1.12fr) repeat(2, minmax(0, 1fr))
+    auto;
   align-items: center;
   inline-size: min(100%, 24rem);
   gap: 0.35rem;
@@ -159,6 +161,34 @@ button:disabled {
   color: var(--muted);
   font-size: 0.69rem;
   font-weight: 600;
+}
+.city-clock > span {
+  white-space: nowrap;
+}
+.city-clock-value {
+  display: flex;
+  align-items: center;
+  gap: 0.34rem;
+}
+.city-clock-icon {
+  position: relative;
+  box-sizing: border-box;
+  flex: none;
+  inline-size: 0.98rem;
+  block-size: 0.98rem;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  color: var(--green);
+}
+.city-clock-icon::after {
+  position: absolute;
+  inset-block-start: 21%;
+  inset-inline-start: 47%;
+  inline-size: 27%;
+  block-size: 30%;
+  border-block-end: 1.5px solid currentColor;
+  border-inline-start: 1.5px solid currentColor;
+  content: "";
 }
 #city-time {
   font-size: 1.48rem;

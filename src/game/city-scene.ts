@@ -25,7 +25,7 @@ import {
   trafficFadeDuration,
   vehicleScale,
 } from "./city-traffic";
-import type { StopId } from "./shift";
+import { orders, type Shift } from "./shift";
 
 interface CitySceneOptions {
   roads: readonly RoadSegment[];
@@ -90,6 +90,7 @@ const initialZoomFactor = 1.65;
 const markerPaper = 0xfffdf7;
 const markerInk = 0x213c30;
 const markerAccent = 0xd7ff85;
+const markerComplete = 0x237844;
 const locatorRed = 0x862a25;
 const stopHitRadius = 28;
 const trafficStep = 1 / 60;
@@ -117,12 +118,20 @@ function drawStopMarker(
   graphics: Phaser.GameObjects.Graphics,
   stop: CityStop,
   occupied = false,
+  completed = false,
 ) {
   const { id } = stop;
   const color =
     id === "warehouse" ? 0x23643d : id === "store" ? 0xcd2824 : 0x285e91;
+  graphics.clear();
+  if (occupied) {
+    graphics
+      .lineStyle(5, markerInk)
+      .strokeCircle(0, 0, 21)
+      .lineStyle(3, markerAccent)
+      .strokeCircle(0, 0, 21);
+  }
   graphics
-    .clear()
     .fillStyle(0x1b2b24, 0.65)
     .fillTriangle(-10, 8, 10, 8, 0, 20)
     .fillCircle(0, 1, 15)
@@ -150,21 +159,18 @@ function drawStopMarker(
     graphics.fillStyle(color).fillRect(-1.25, 1, 2.5, 4);
   }
 
-  if (occupied) {
+  if (completed) {
     graphics
-      .lineStyle(2.5, markerInk)
-      .strokeCircle(0, 0, 17)
-      .lineStyle(1, markerAccent)
-      .strokeCircle(0, 0, 17)
       .fillStyle(markerPaper)
       .fillCircle(13, -12, 8.5)
-      .fillStyle(markerInk)
+      .fillStyle(markerComplete)
       .fillCircle(13, -12, 7)
-      .fillStyle(markerAccent)
-      .fillRoundedRect(8.5, -15.5, 7, 5.5, 0.8)
-      .fillRoundedRect(14, -13.2, 3.5, 3.2, 0.8)
-      .fillCircle(10.6, -9.5, 1.1)
-      .fillCircle(15.3, -9.5, 1.1);
+      .lineStyle(2, markerPaper);
+    stroke(graphics, [
+      { x: 9.7, y: -12 },
+      { x: 12, y: -9.7 },
+      { x: 16.4, y: -14.3 },
+    ]);
   }
 }
 
@@ -180,8 +186,10 @@ export class CityScene extends Phaser.Scene {
   private stopMarkers: {
     stop: CityStop;
     marker: Phaser.GameObjects.Graphics;
+    order: (typeof orders)[number] | undefined;
+    occupied: boolean;
+    completed: boolean;
   }[] = [];
-  private currentStop: StopId | null = null;
   private traffic: ReturnType<typeof createCityTraffic> | null = null;
   private trafficKeys: string[] = [];
   private readonly trafficImages = new Map<number, Phaser.GameObjects.Image>();
@@ -265,7 +273,13 @@ export class CityScene extends Phaser.Scene {
     this.stopMarkers = stops.map((stop) => {
       const marker = this.add.graphics(stop.position).setDepth(5);
       drawStopMarker(marker, stop);
-      return { stop, marker };
+      return {
+        stop,
+        marker,
+        order: orders.find(({ id }) => id === stop.id),
+        occupied: false,
+        completed: false,
+      };
     });
 
     this.locator = this.add.graphics().setDepth(7);
@@ -280,7 +294,7 @@ export class CityScene extends Phaser.Scene {
     const camera = this.cameras.main;
     camera.setBounds(0, 0, world.width, world.height);
     this.cameraDensity = this.scale.displayScale.x;
-    this.cameraTarget.zoom = this.minimumZoom() * initialZoomFactor;
+    this.resetCameraZoom();
     this.updateCamera(0, true);
     this.updateOverlay();
     this.attachControls();
@@ -409,6 +423,7 @@ export class CityScene extends Phaser.Scene {
 
   drive(route: DrivingRoute, callbacks: DriveCallbacks) {
     if (this.trip) return;
+    this.resetCameraZoom();
     const motion = createMotion(route.segments, world.height, true);
     if (!motion) {
       this.followVehicle();
@@ -453,10 +468,12 @@ export class CityScene extends Phaser.Scene {
   }
 
   focusCar() {
-    if (this.followsCar) {
-      this.cameraTarget.zoom = this.minimumZoom() * initialZoomFactor;
-    }
+    if (this.followsCar) this.resetCameraZoom();
     this.followVehicle();
+  }
+
+  private resetCameraZoom() {
+    this.cameraTarget.zoom = this.minimumZoom() * initialZoomFactor;
   }
 
   private followVehicle() {
@@ -474,14 +491,17 @@ export class CityScene extends Phaser.Scene {
     this.followVehicle();
   }
 
-  setCurrentStop(id: StopId | null) {
-    if (id === this.currentStop) return;
-    for (const { stop, marker } of this.stopMarkers) {
-      if (stop.id === id || stop.id === this.currentStop) {
-        drawStopMarker(marker, stop, stop.id === id);
-      }
+  setStopProgress(current: Shift["at"], delivered: Shift["delivered"]) {
+    for (const pin of this.stopMarkers) {
+      const occupied = pin.stop.id === current;
+      const completed = Boolean(
+        pin.order && delivered[pin.order.id] === pin.order.boxes,
+      );
+      if (pin.occupied === occupied && pin.completed === completed) continue;
+      pin.occupied = occupied;
+      pin.completed = completed;
+      drawStopMarker(pin.marker, pin.stop, occupied, completed);
     }
-    this.currentStop = id;
   }
 
   restartTraffic() {

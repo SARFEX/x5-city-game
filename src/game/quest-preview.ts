@@ -2,6 +2,7 @@ import { createQuestActionButton } from "./quest-action";
 import { questArtDescription, questArtUrl } from "./quest-art";
 import {
   chooseQuestAction,
+  type QuestArt,
   type QuestState,
   questView,
   startQuest,
@@ -9,6 +10,9 @@ import {
 import { orders } from "./shift";
 import "./quest-frame.css";
 import "./quest-preview.css";
+
+const slideDuration = 240;
+const slideEasing = "cubic-bezier(0.22, 0.72, 0.2, 1)";
 
 export function openQuestPreview(id: string, returnFocus: HTMLElement) {
   const order = orders.find((entry) => entry.id === id);
@@ -58,12 +62,15 @@ export function openQuestDialog(
     return match;
   }
   const frame = find(".quest-preview-frame");
-  const image = find<HTMLImageElement>("img");
+  let image = find<HTMLImageElement>("img");
   const message = find("aside");
   const messageSender = find(".quest-frame__sender");
   const messageText = find(".quest-frame__text");
   const dialogue = find("#quest-preview-dialogue");
   const actions = find(".quest-preview-actions");
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  let requestedImage: string | null = null;
+  let heightTransition: Animation | undefined;
 
   dialog.addEventListener("cancel", (event) => event.preventDefault());
   dialog.addEventListener(
@@ -76,12 +83,51 @@ export function openQuestDialog(
     { once: true },
   );
 
+  function renderArt(art: QuestArt, animate: boolean) {
+    const url = questArtUrl(art) ?? "";
+    if (url === requestedImage) return;
+    requestedImage = url;
+    const description = questArtDescription(art);
+    if (!animate || !image.hasAttribute("src") || !url) {
+      image.alt = description;
+      if (url) image.src = url;
+      else image.removeAttribute("src");
+      return;
+    }
+    if (image.getAttribute("src") === url) return;
+
+    const incoming = new Image();
+    incoming.className = image.className;
+    incoming.alt = description;
+    incoming.src = url;
+    void incoming.decode().then(
+      () => {
+        if (!dialog.open || requestedImage !== url) return;
+        const outgoing = image;
+        image = incoming;
+        outgoing.setAttribute("aria-hidden", "true");
+        frame.insertBefore(incoming, message);
+        if (reduceMotion.matches) outgoing.remove();
+        else {
+          incoming.animate([{ opacity: 0 }, { opacity: 1 }], {
+            duration: slideDuration,
+            easing: slideEasing,
+          }).onfinish = () => outgoing.remove();
+        }
+      },
+      () => {
+        if (requestedImage === url) requestedImage = null;
+      },
+    );
+  }
+
   function render(resetScroll: boolean, retainedAction?: string) {
+    const animate = retainedAction !== undefined && !reduceMotion.matches;
+    const previousHeight = animate ? dialog.getBoundingClientRect().height : 0;
+    heightTransition?.cancel();
+
     const view = questView(state);
-    const imageUrl = questArtUrl(view.art);
-    image.alt = questArtDescription(view.art);
-    if (!imageUrl) image.removeAttribute("src");
-    else if (image.getAttribute("src") !== imageUrl) image.src = imageUrl;
+    renderArt(view.art, animate);
     message.hidden = !view.topMessage;
     messageSender.textContent = view.topMessage ? view.title : "";
     messageText.textContent = view.topMessage ?? "";
@@ -120,7 +166,18 @@ export function openQuestDialog(
       }
     }
 
-    if (resetScroll) dialog.scrollTop = 0;
+    if (animate) {
+      const height = dialog.getBoundingClientRect().height;
+      if (height !== previousHeight) {
+        heightTransition = dialog.animate(
+          [{ height: `${previousHeight}px` }, { height: `${height}px` }],
+          { duration: slideDuration, easing: slideEasing },
+        );
+      }
+    }
+    if (resetScroll) {
+      dialog.scrollTo({ top: 0, behavior: animate ? "smooth" : "auto" });
+    }
     (focusTarget ?? frame).focus({ preventScroll: true });
   }
 

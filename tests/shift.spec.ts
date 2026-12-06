@@ -74,15 +74,32 @@ async function handOffToTamara(page: Page) {
   await choice(page, toMap).click();
 }
 
-async function handOffToLera(page: Page) {
+async function handOffToLera(page: Page, greet = false) {
   const arrived = await currentTime(page);
-  await choice(page, "Написать сообщение").click();
+  await choice(page, /Написать сообщение.*1 мин/).click();
+  expect(await currentTime(page)).toBe(arrived + 60);
   await expect(
     choice(page, "Громко поздороваться и передать коробку"),
   ).toBeVisible();
-  await choice(page, "Улыбнуться, кивнуть и передать коробку").click();
-  await expect(encounter(page)).toContainText("кивает");
-  expect(await currentTime(page)).toBe(arrived);
+  await choice(
+    page,
+    greet
+      ? "Громко поздороваться и передать коробку"
+      : "Улыбнуться, кивнуть и передать коробку",
+  ).click();
+  await expect(encounter(page)).toContainText(
+    greet ? "Лера подхватывает коробку, кивает и улыбается." : "кивает",
+  );
+  const deliveredArt = encounter(page).locator('img[src*="lera-delivered"]');
+  await expect(deliveredArt).toBeVisible();
+  await expect
+    .poll(() =>
+      deliveredArt.evaluate(
+        (image) => (image as HTMLImageElement).naturalWidth,
+      ),
+    )
+    .toBeGreaterThan(0);
+  expect(await currentTime(page)).toBe(arrived + 60);
   await choice(page, toMap).click();
 }
 
@@ -135,6 +152,7 @@ test("заказы, складская догрузка и частичный и
   await page.goto("/");
   const time = page.locator("#city-time");
   await expect(page.locator("#cargo-count")).toHaveText("2 из 2");
+  await expect(page.getByText("Смена до 18:30", { exact: true })).toBeVisible();
   await expect(page.locator(".cargo-slot.is-filled")).toHaveCount(2);
   await expect(page.locator(".city-progress")).toContainText("Заказы");
   const warehouse = page.locator("#warehouse-dialog");
@@ -194,6 +212,22 @@ test("заказы, складская догрузка и частичный и
   await expect(page.getByRole("button", { name: "Поехать" })).toBeHidden();
 
   await travel(page, "pavel");
+  await expect(encounter(page)).toBeVisible();
+  const timeAtPavel = await currentTime(page);
+  const canvas = page.locator("#game canvas");
+  const captureMap = () =>
+    canvas.screenshot({
+      animations: "disabled",
+      // Hide the illustration only in the screenshot so the map can be compared.
+      style:
+        ".quest-preview, .quest-preview::backdrop { visibility: hidden !important; }",
+    });
+  const firstMapFrame = await captureMap();
+  await expect
+    .poll(async () => (await captureMap()).equals(firstMapFrame))
+    .toBe(false);
+  await expect(encounter(page)).toBeVisible();
+  expect(await currentTime(page)).toBe(timeAtPavel);
   await handOffAtApartment(page);
   await choice(page, toMap).click();
   await expect(page.locator("#cargo-count")).toHaveText("1 из 2");
@@ -321,7 +355,7 @@ test("две передачи Оксане за разные визиты зак
     page.getByRole("button", { name: /^Получить две коробки/ }),
   ).toBeDisabled();
   await travel(page, "lera");
-  await handOffToLera(page);
+  await handOffToLera(page, true);
   await travel(page, "oksana");
   await handOffAtApartment(page);
   await expect(encounter(page)).toContainText("Спасибо вам! Счастливо!");

@@ -222,13 +222,11 @@ function openVisit(id: OrderId, firstVisit: boolean) {
         roadside = null;
         scene.placeCar(graph.pointAt(parking));
       }
-      scene.sys.resume();
       status.value = `Машина здесь · ${stop.label}`;
       renderShift();
       if (next.exit === "map") showCurrentStop(stop);
     },
   });
-  scene.sys.pause();
 }
 
 function selectStop(stop: CityStop, focus = false) {
@@ -297,7 +295,7 @@ function updateClock(value: number) {
 
 function renderShift() {
   updateClock(shift.minute);
-  scene.setCurrentStop(shift.at);
+  scene.setStopProgress(shift.at, shift.delivered);
   warehouseDialog.render(shift);
   hud.render(shift, Boolean(inProgress));
   tripPanel.hidden = Boolean(shift.endReason);
@@ -421,13 +419,7 @@ const scene = new CityScene({
       "quest-preview",
     );
     if (import.meta.env.DEV && questPreview) {
-      const dialog = openQuestPreview(questPreview, ordersButton);
-      if (dialog && scene.sys.isActive()) {
-        scene.sys.pause();
-        dialog.addEventListener("close", () => scene.sys.resume(), {
-          once: true,
-        });
-      }
+      openQuestPreview(questPreview, ordersButton);
     }
   },
   onLoadError: () => {

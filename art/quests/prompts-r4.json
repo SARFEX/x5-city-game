@@ -1,0 +1,15 @@
+{
+  "tool": "OpenAI ImageGen",
+  "requests": {
+    "lera-delivered": {
+      "refs": [
+        "src/assets/quests/frames/lera-door.webp",
+        "src/assets/quests/avatars/lera.png",
+        "art/quests/references/food-box-style.png"
+      ],
+      "prompt": "Create the next illustration in an existing cozy storybook game, portrait 4:5. Image 1 is the preceding frame and the strong layout, art style, character and apartment anchor. Image 2 is the exact likeness and hair / clothing reference. Image 3 is the carton design with accurate lettering. Preserve the established warm illustrated comic rendering, texture and line work, same door, same furnishings, same late-afternoon light, same courier POV from the stair landing. Show a new moment immediately after the handoff. Lera has just taken full possession of the same LARGE, wide rectangular food box, same proportions as before, now drawn in toward her waist and visually a little farther from camera, securely supported from underneath and along the sides by her two hands. The courier's hands and sleeves have withdrawn completely and are outside the picture. Lera dips her chin in a small natural nod, meeting the camera with a soft, closed-mouth, genuine smile. Her face and bob must remain recognizable, same gold hoops and charcoal T-shirt with a clear white swallow. Adjust her pose and box placement visibly while keeping the same camera, doorway, afternoon atmosphere and background continuity. Keep both her face and the box unobstructed inside the portrait composition. Copy correct black lettering «Выручаем», X5 mark, olive tape and green food symbols from the refs as closely as possible. The only text is printing on the carton. Full-bleed portrait, no panels, dialogue, UI, border, subtitles or watermarks.",
+      "output": "src/assets/quests/frames/lera-delivered.webp",
+      "source": "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-b838cd8b-006d-40e1-92e1-4de6dccb6aaf.png"
+    }
+  }
+}

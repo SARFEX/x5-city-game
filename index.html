@@ -14,8 +14,11 @@
     <aside class="city-hud" aria-label="Управление сменой">
       <header class="city-header" hidden>
         <div class="city-clock">
-          <time id="city-time">15:40</time>
-          <span>до <time id="shift-closes"></time></span>
+          <div class="city-clock-value">
+            <span class="city-clock-icon" aria-hidden="true"></span>
+            <time id="city-time">15:40</time>
+          </div>
+          <span>Смена до <time id="shift-closes"></time></span>
         </div>
         <div id="cargo-status" class="cargo-status">
           <div class="cargo-slots" aria-hidden="true">

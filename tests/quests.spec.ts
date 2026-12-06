@@ -264,7 +264,10 @@ test("Лера: три подписи звонка и стука меняютс�
   const closed = startQuest({ id: "lera", minute: afternoon, cargo: 1 });
   expect(option(closed, "ring").minutes).toBe(1);
   expect(option(closed, "knock").minutes).toBe(1);
-  expect(option(closed, "text").label).toBe("Написать сообщение");
+  expect(option(closed, "text")).toMatchObject({
+    label: "Написать сообщение",
+    minutes: 1,
+  });
 
   const ringLabels = [option(closed, "ring").label];
   const knockLabels = [option(closed, "knock").label];
@@ -295,7 +298,7 @@ test("Лера: три подписи звонка и стука меняютс�
   expect(waiting.minute).toBe(afternoon + 6);
 
   const open = choose(waiting, "text");
-  expect(open.minute).toBe(afternoon + 6);
+  expect(open.minute).toBe(afternoon + 7);
   expect(questView(open).art).toBe("lera-door");
   expect(questView(open).actions.map(({ label }) => label)).toEqual([
     "Громко поздороваться и передать коробку",
@@ -305,12 +308,17 @@ test("Лера: три подписи звонка и стука меняютс�
     expect(option(open, id).minutes ?? 0).toBe(0);
     const delivered = choose(open, id);
     expect(delivered).toMatchObject({
-      minute: afternoon + 6,
+      minute: afternoon + 7,
       cargo: 0,
       delivered: 1,
       phase: "lera-delivered",
     });
-    expect(questView(delivered).art).toBe("lera-door");
+    expect(questView(delivered).art).toBe("lera-delivered");
+    if (id === "greet") {
+      expect(questView(delivered).text).toContain(
+        "Лера подхватывает коробку, кивает и улыбается.",
+      );
+    }
     expectExitAction(delivered, "map");
     expect(choose(delivered, "map").exit).toBe("map");
   }
@@ -324,6 +332,27 @@ test("Лера: три подписи звонка и стука меняютс�
   const lastHandoff = choose(choose(lastStop, "text"), "silent");
   expectExitAction(lastHandoff, "results");
   expect(choose(lastHandoff, "results").exit).toBe("results");
+
+  const tooLate = startQuest({
+    id: "lera",
+    minute: QUEST_END_MINUTE - 0.5,
+    cargo: 1,
+  });
+  expect(option(tooLate, "text").disabledReason).toBeTruthy();
+  expect(choose(tooLate, "map").exit).toBe("map");
+
+  const lastMinute = startQuest({
+    id: "lera",
+    minute: QUEST_END_MINUTE - 1,
+    cargo: 1,
+  });
+  const timeEnded = choose(lastMinute, "text");
+  expect(timeEnded).toMatchObject({
+    minute: QUEST_END_MINUTE,
+    cargo: 1,
+    delivered: 0,
+  });
+  expectExitAction(timeEnded, "results");
 });
 
 test("Павел: подарок предлагается после последней передачи, покупка учитывается один раз", () => {
