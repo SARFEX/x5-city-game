@@ -358,9 +358,14 @@ const scene = new CityScene({
     );
     if (import.meta.env.DEV && questPreview) {
       void import("./game/quest-preview")
-        .then(({ openQuestPreview }) =>
-          openQuestPreview(questPreview, ordersButton),
-        )
+        .then(({ openQuestPreview }) => {
+          const dialog = openQuestPreview(questPreview, ordersButton);
+          if (!dialog || !scene.sys.isActive()) return;
+          scene.sys.pause();
+          dialog.addEventListener("close", () => scene.sys.resume(), {
+            once: true,
+          });
+        })
         .catch(() => {
           status.value = "Не удалось открыть примерку встречи.";
         });

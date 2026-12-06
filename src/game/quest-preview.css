@@ -14,7 +14,7 @@
   padding: 0;
   overflow: auto;
   overscroll-behavior: contain;
-  border: 1px solid var(--line);
+  border: 3px solid #e4dcc4;
   border-radius: 1.15rem;
   background: var(--header);
   color: var(--ink);
@@ -22,7 +22,7 @@
 }
 
 .quest-preview::backdrop {
-  background: #14281e9c;
+  background: #0d1b15b8;
 }
 
 body:has(.quest-preview[open]) .city-hud {

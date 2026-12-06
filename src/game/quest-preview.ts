@@ -107,4 +107,5 @@ export function openQuestPreview(id: string, returnFocus: HTMLElement) {
   document.body.append(dialog);
   dialog.showModal();
   render(true);
+  return dialog;
 }
