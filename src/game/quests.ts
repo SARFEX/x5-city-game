@@ -11,21 +11,25 @@ export type QuestId = "ruslan" | "oksana" | "lera" | "tamara" | "pavel";
 
 export type QuestArt =
   | "empty"
+  | "parked-yard"
   | "ruslan-road"
   | "ruslan-door"
   | "ruslan-thanks"
   | "ruslan-queue"
   | "ruslan-cleared"
   | "oksana-yard"
+  | "oksana-closed"
   | "oksana-door"
   | "oksana-door-pair"
   | "oksana-farewell-one"
   | "oksana-farewell-two"
   | "lera-closed"
   | "lera-door"
+  | "tamara-closed"
   | "tamara-door"
   | "tamara-offer"
   | "tamara-tea"
+  | "pavel-closed"
   | "pavel-door"
   | "pavel-delivered"
   | "pavel-store"
@@ -35,6 +39,8 @@ type QuestPhase =
   | "empty"
   | "closed"
   | "done"
+  | "parked-yard"
+  | "resident-closed"
   | "ruslan-road"
   | "ruslan-door"
   | "ruslan-thanks"
@@ -57,6 +63,7 @@ type QuestPhase =
 type QuestActionId =
   | "walk"
   | "drive"
+  | "climb"
   | "give"
   | "give-two"
   | "wait"
@@ -125,6 +132,14 @@ const residents = {
   pavel: { title: "Павел Ильич", art: "pavel-door" },
 } as const;
 
+const apartmentEntrances: Partial<
+  Record<QuestId, { art: QuestArt; afterRing: QuestPhase }>
+> = {
+  oksana: { art: "oksana-closed", afterRing: "oksana-door" },
+  tamara: { art: "tamara-closed", afterRing: "tamara-door" },
+  pavel: { art: "pavel-closed", afterRing: "pavel-door" },
+};
+
 function orderSize(id: QuestId) {
   return id === "oksana" ? 2 : 1;
 }
@@ -153,13 +168,12 @@ function entrance(state: QuestState): QuestPhase {
     case "ruslan":
       return "ruslan-road";
     case "oksana":
-      return state.minute < oksanaOpensAt ? "oksana-early" : "oksana-door";
+      return state.minute < oksanaOpensAt ? "oksana-early" : "parked-yard";
     case "lera":
       return "lera-closed";
     case "tamara":
-      return "tamara-door";
     case "pavel":
-      return "pavel-door";
+      return "parked-yard";
   }
 }
 
@@ -205,11 +219,17 @@ const give: QuestAction = { id: "give", label: "Передать коробку"
 const next: QuestAction = { id: "next", label: "Дальше" };
 const results: QuestAction = { id: "results", label: "К итогам" };
 const onward: QuestAction = { id: "map", label: "Дальше" };
+const leaveVisit: QuestAction = { id: "map", label: "Уехать" };
+const doorbell = { id: "ring", label: "Позвонить", minutes: 1 } as const;
 const ringLabels = ["Позвонить", "Позвонить ещё", "Позвонить снова"];
 const knockLabels = ["Постучать", "Постучать ещё", "Постучать снова"];
 
 function useTime(state: QuestState, minutes: number) {
   return Math.min(shiftEnd, state.minute + minutes);
+}
+
+function fitsShift(state: QuestState, minutes: number) {
+  return state.minute + minutes <= shiftEnd + deadlineTolerance;
 }
 
 function render(
@@ -225,8 +245,7 @@ function render(
     actions: state.exit
       ? []
       : actions.map((action) =>
-          action.minutes &&
-          state.minute + action.minutes > shiftEnd + deadlineTolerance
+          action.minutes && !fitsShift(state, action.minutes)
             ? { ...action, disabledReason: "Действие закончится после смены" }
             : action,
         ),
@@ -247,6 +266,19 @@ export function questView(state: QuestState): QuestView {
       );
     case "done":
       return render(state, residents[state.id].art, "Заказ выполнен.", exit);
+    case "parked-yard":
+      return render(state, "parked-yard", "", {
+        id: "climb",
+        label: "Подняться",
+      });
+    case "resident-closed":
+      return render(
+        state,
+        apartmentEntrances[state.id]?.art ?? residents[state.id].art,
+        "",
+        doorbell,
+        ...(fitsShift(state, doorbell.minutes) ? [] : [leaveVisit]),
+      );
     case "ruslan-road":
       return {
         ...render(
@@ -296,7 +328,7 @@ export function questView(state: QuestState): QuestView {
           label: "Дождаться 17:00",
           minutes: oksanaOpensAt - state.minute,
         },
-        { ...map, label: "Уехать" },
+        leaveVisit,
       );
     case "oksana-door":
       return state.cargo === 2 && state.delivered === 0
@@ -472,6 +504,8 @@ export function chooseQuestAction(
     case "walk":
     case "drive":
       return { ...updated, ruslanRoute: action.id, phase: "ruslan-door" };
+    case "climb":
+      return { ...updated, phase: "resident-closed" };
     case "give":
       return giveOne(updated);
     case "give-two":
@@ -481,9 +515,16 @@ export function chooseQuestAction(
         bonus: updated.eligibleOksanaBonus ? 1 : 0,
       };
     case "wait":
-      return { ...updated, minute: oksanaOpensAt, phase: "oksana-door" };
+      return { ...updated, minute: oksanaOpensAt, phase: "parked-yard" };
     case "ring":
-    case "knock":
+    case "knock": {
+      const apartment = apartmentEntrances[state.id];
+      if (apartment) {
+        return {
+          ...updated,
+          phase: isClosed(updated.minute) ? "closed" : apartment.afterRing,
+        };
+      }
       return {
         ...updated,
         phase: isClosed(updated.minute) ? "closed" : "lera-closed",
@@ -491,6 +532,7 @@ export function chooseQuestAction(
         knockAttempts: state.knockAttempts + (action.id === "knock" ? 1 : 0),
         outcome: action.id === "ring" ? "Дверь не открылась." : "Ответа нет.",
       };
+    }
     case "text":
       return { ...updated, phase: "lera-door", outcome: undefined };
     case "greet":

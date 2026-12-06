@@ -1,3 +1,4 @@
+import { questArtDescription, questArtUrl } from "../../src/game/quest-art";
 import {
   chooseQuestAction,
   QUEST_END_MINUTE,
@@ -26,38 +27,6 @@ const portraits = import.meta.glob<string>(
   "../../src/assets/quests/avatars/*.png",
   { eager: true, import: "default", query: "?url" },
 );
-const frames = import.meta.glob<string>(
-  "../../src/assets/quests/frames/*.webp",
-  { eager: true, import: "default", query: "?url" },
-);
-const descriptions: Record<string, string> = {
-  empty: "Открытый пустой багажник бело-зелёного фургона",
-  "lera-closed": "Закрытая дверь квартиры Леры на лестничной площадке",
-  "lera-door": "Лера в футболке с ласточкой в дверях квартиры",
-  "oksana-yard": "Двор с бельевыми верёвками",
-  "oksana-door": "Оксана принимает коробку у двери своей квартиры",
-  "oksana-door-pair":
-    "Оксана принимает две коробки у двери. У скамьи стоят детские кроссовки",
-  "oksana-farewell-one":
-    "Оксана прощается у двери, на скамье стоит одна коробка",
-  "oksana-farewell-two":
-    "Оксана оглядывается на кухню, на скамье стоят две коробки",
-  "pavel-door": "Павел Ильич и коричневый полосатый кот у табурета в прихожей",
-  "pavel-delivered": "Коробка на табурете, кот стоит рядом с Павлом Ильичом",
-  "pavel-gift": "Доставщик протягивает Павлу Ильичу пачку Dreamies для кота",
-  "pavel-store":
-    "Курьер оплачивает покупку через терминал на кассе «Пятёрочки»",
-  "ruslan-road": "Фургон перед дорожным ограждением у двора красных домов",
-  "ruslan-door": "Руслан в дверях квартиры, на его правой руке синий ортез",
-  "ruslan-thanks":
-    "Руслан машет левой рукой на прощание. Переданная коробка стоит на тумбе",
-  "ruslan-queue": "Очередь автомобилей на выезде из двора",
-  "ruslan-cleared": "Машины покидают выезд из двора",
-  "tamara-door": "Тамара с чашкой чая придерживает дверь квартиры",
-  "tamara-offer": "Тамара приглашает доставщика на чай после передачи коробки",
-  "tamara-tea": "Тамара и её отец за столом на кухне",
-};
-
 function element<T extends HTMLElement>(id: string): T {
   const match = document.getElementById(id);
   if (!match) throw new Error(`Missing quest workbench element: ${id}`);
@@ -65,6 +34,7 @@ function element<T extends HTMLElement>(id: string): T {
 }
 
 const form = element<HTMLFormElement>("setup");
+const gameLink = element<HTMLAnchorElement>("game-link");
 const presetSelect = element<HTMLSelectElement>("preset");
 const arrivalField = element<HTMLInputElement>("arrival");
 const cargoField = element<HTMLSelectElement>("cargo");
@@ -75,9 +45,6 @@ const lastDeliveryField = element<HTMLInputElement>("last-delivery");
 const sceneTitle = element("scene-title");
 const sceneText = element("scene-text");
 const sceneMessage = element("scene-message");
-const sceneMessagePortrait = element<HTMLImageElement>(
-  "scene-message-portrait",
-);
 const sceneMessageSender = element("scene-message-sender");
 const sceneMessageText = element("scene-message-text");
 const sceneMedia = element("scene-media");
@@ -242,6 +209,7 @@ function startVisit(input: QuestInput, focus = false) {
 
 function selectPerson(id: QuestId, key = "standard") {
   activeId = id;
+  gameLink.href = `/?quest-preview=${id}`;
   for (const [person, nav] of navigation)
     nav.setAttribute("aria-pressed", String(id === person));
   presets = getPresets(id);
@@ -272,10 +240,6 @@ function durationLabel(minutes: number) {
     : `${wholeMinutes} мин`;
 }
 
-function frameUrl(art: string) {
-  return frames[`../../src/assets/quests/frames/${art}.webp`];
-}
-
 function portraitUrl(id: QuestId) {
   return portraits[`../../src/assets/quests/avatars/${id}.png`];
 }
@@ -284,10 +248,6 @@ function renderMessage({ title, topMessage }: QuestView) {
   sceneMessage.hidden = !topMessage;
   sceneMessageSender.textContent = topMessage ? `Сообщение · ${title}` : "";
   sceneMessageText.textContent = topMessage ?? "";
-  const src = topMessage ? portraitUrl(state.id) : undefined;
-  if (src && sceneMessagePortrait.getAttribute("src") !== src)
-    sceneMessagePortrait.src = src;
-  sceneMessagePortrait.hidden = !src;
   sceneTitle.setAttribute(
     "aria-describedby",
     topMessage ? "scene-message-sender scene-message-text" : "scene-text",
@@ -295,10 +255,10 @@ function renderMessage({ title, topMessage }: QuestView) {
 }
 
 function renderFrame({ art: frame }: QuestView) {
-  const src = frameUrl(frame);
+  const src = questArtUrl(frame);
   if (src) {
     if (sceneImage.getAttribute("src") !== src) sceneImage.src = src;
-    sceneImage.alt = descriptions[frame] ?? "";
+    sceneImage.alt = questArtDescription(frame);
   } else {
     sceneImage.removeAttribute("src");
   }

@@ -1,0 +1,45 @@
+{
+  "tool": "OpenAI ImageGen",
+  "requests": {
+    "parked-yard": {
+      "refs": [
+        "src/assets/quests/frames/empty.webp",
+        "src/assets/quests/frames/ruslan-cleared.webp",
+        "E:/Startups/x5-city/media/car-sprites/car-player-x5-360.png"
+      ],
+      "prompt": "Single portrait 4:5 comic game frame as part of the same «Выручаем» series. The exact white-and-green compact delivery crossover from references 1 and 3 is calmly parked in a legally marked bay next to the entrance of an ordinary 5 to 9 floor Russian apartment building in a sunny residential courtyard. Tailgate CLOSED, no cargo visible. Framing looks slightly across the broad nose and the passenger side at street level, vehicle in the left lower half at medium scale, with the pedestrian walkway leading clearly from the car to a recognizable entrance door at the right background. Cars and driver absent elsewhere, quiet leafy neighborhood. Match amber late-afternoon paper-textured painterly light and grounded geometry of reference 2, but this is a different generic yard without a big street arch, no asphalt repairs, no signs or lettering except the real X5 car branding shown in references. No text layer/UI/border.",
+      "output": "src/assets/quests/frames/parked-yard.webp",
+      "source": "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-354ecc7b-5a46-440f-90a0-625a82478710.png"
+    },
+    "oksana-closed": {
+      "refs": [
+        "src/assets/quests/frames/oksana-door.webp",
+        "art/quests/references/food-box-style.png",
+        "src/assets/quests/frames/lera-closed.webp"
+      ],
+      "prompt": "Vertical 4:5 hand-painted narrative game illustration in the exact same polished textured gouache and warm amber style as the reference. View at eye level from courier point of view, a completely closed brown wooden apartment door in a modest Moscow apartment building on the same residential landing, ordinary walls and stairs suggested, no tenant visible. Doorbell is visible next to jamb and readable as an unlettered button. Match the wood color, open-door jamb position, nearer handrail and hall colors of reference 1, which is the very next shot. In the lower foreground the delivery courier's two natural hands and olive green sleeves with dark ribbed cuffs hold one large full-width household food aid carton. Exact box from reference 2: broad 1.5:1 kraft front, centered olive tape on top, dark green X5 at upper right, exact black Cyrillic «Выручаем», dark green subtitle, green wave and cream grocery symbols along lower edge. Full carton front visible, both sides touched only by courier, no other cartons, no dialogue or UI. This is Oksana's door: its dark warm wood leaf is on the LEFT and now swung shut compared to reference 1. Subtle beige and muted green plaster, familiar wall and amber light, handrail off-frame or at far left. Doorbell and bruised brass knob well above the box. Reference 3 demonstrates composition only, do not make it the identical doorway; preserve geometry from Oksana's image and show no bedroom or kitchen through the closed door.",
+      "output": "src/assets/quests/frames/oksana-closed.webp",
+      "source": "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-0f34bbee-a9a6-493a-a2c3-b2994d22ff71.png"
+    },
+    "tamara-closed": {
+      "refs": [
+        "src/assets/quests/frames/tamara-door.webp",
+        "art/quests/references/food-box-style.png",
+        "src/assets/quests/frames/lera-closed.webp"
+      ],
+      "prompt": "Vertical 4:5 hand-painted narrative game illustration in the exact same polished textured gouache and warm amber style as the reference. View at eye level from courier point of view, a completely closed brown wooden apartment door in a modest Moscow apartment building on the same residential landing, ordinary walls and stairs suggested, no tenant visible. Doorbell is visible next to jamb and readable as an unlettered button. Match the wood color, open-door jamb position, nearer handrail and hall colors of reference 1, which is the very next shot. In the lower foreground the delivery courier's two natural hands and olive green sleeves with dark ribbed cuffs hold one large full-width household food aid carton. Exact box from reference 2: broad 1.5:1 kraft front, centered olive tape on top, dark green X5 at upper right, exact black Cyrillic «Выручаем», dark green subtitle, green wave and cream grocery symbols along lower edge. Full carton front visible, both sides touched only by courier, no other cartons, no dialogue or UI. This is Tamara's apartment: match the RIGHT-hinged dark wooden leaf and brass hardware and the light gray-green stair wall and old dark electrical cabinets at left from reference 1. Camera a small step back, the shut leaf now fills its frame. No teacup and no view into the kitchen. Keep the distinct gray-green landing wall and shallow light. Reference 3 is guidance for perspective only.",
+      "output": "src/assets/quests/frames/tamara-closed.webp",
+      "source": "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-941ccba4-5db6-4d5e-b219-407cb5616932.png"
+    },
+    "pavel-closed": {
+      "refs": [
+        "src/assets/quests/frames/pavel-door.webp",
+        "art/quests/references/food-box-style.png",
+        "src/assets/quests/frames/lera-closed.webp"
+      ],
+      "prompt": "Vertical 4:5 hand-painted narrative game illustration in the exact same polished textured gouache and warm amber style as the reference. View at eye level from courier point of view, a completely closed brown wooden apartment door in a modest Moscow apartment building on the same residential landing, ordinary walls and stairs suggested, no tenant visible. Doorbell is visible next to jamb and readable as an unlettered button. Match the wood color, open-door jamb position, nearer handrail and hall colors of reference 1, which is the very next shot. In the lower foreground the delivery courier's two natural hands and olive green sleeves with dark ribbed cuffs hold one large full-width household food aid carton. Exact box from reference 2: broad 1.5:1 kraft front, centered olive tape on top, dark green X5 at upper right, exact black Cyrillic «Выручаем», dark green subtitle, green wave and cream grocery symbols along lower edge. Full carton front visible, both sides touched only by courier, no other cartons, no dialogue or UI. This is Pavel Ilyich's apartment: match the darker RIGHT-hinged warm brown door, large round brass knob and raised old-fashioned circular doorbell on the muted green wall at the left side of its jamb. Keep the nearly curved wooden handrail at lower left like reference 1. The leaf is shut and hides the cat, stool and cabinet. Face the closed door straight from the narrower landing. Reference 3 is perspective and scale guidance only.",
+      "output": "src/assets/quests/frames/pavel-closed.webp",
+      "source": "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-44d4d6fa-b241-4bdf-b492-fccdbd87c3af.png"
+    }
+  }
+}

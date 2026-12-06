@@ -5,14 +5,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#f6f1e7">
     <title>Проверка встреч · Выручаем</title>
+    <link rel="stylesheet" href="../../src/game/quest-frame.css">
     <link rel="stylesheet" href="./styles.css">
   </head>
   <body>
     <header class="topbar">
       <div class="topbar-inner">
         <span class="brand">Выручаем <span>Герои добрых дел</span></span>
-        <a href="/" class="game-link"
-          >Открыть игру <span aria-hidden="true">↗</span></a
+        <a href="/?quest-preview=ruslan" class="game-link" id="game-link"
+          >Примерить в игре <span aria-hidden="true">↗</span></a
         >
       </div>
     </header>
@@ -23,16 +24,16 @@
 
       <div class="workspace">
         <section class="scene panel" aria-labelledby="scene-title">
-          <div id="scene-message" class="scene-message" hidden>
-            <img id="scene-message-portrait" alt="" width="44" height="44">
-            <div>
-              <p id="scene-message-sender" class="scene-message-sender"></p>
-              <p id="scene-message-text" class="scene-message-text"></p>
-            </div>
-          </div>
           <div id="scene-media" class="scene-media">
             <div id="scene-frame" class="scene-frame" hidden>
               <img id="scene-image" class="frame-art" alt="">
+              <div id="scene-message" class="quest-frame__message" hidden>
+                <span
+                  id="scene-message-sender"
+                  class="quest-frame__sender"
+                ></span>
+                <p id="scene-message-text" class="quest-frame__text"></p>
+              </div>
             </div>
             <p id="scene-unavailable" class="scene-unavailable" hidden>
               Иллюстрация пока недоступна

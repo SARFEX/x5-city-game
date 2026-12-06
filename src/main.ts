@@ -353,6 +353,18 @@ const scene = new CityScene({
     showCurrentStop(warehouse);
     renderShift();
     scene.setRoadsVisible(roads.checked);
+    const questPreview = new URLSearchParams(location.search).get(
+      "quest-preview",
+    );
+    if (import.meta.env.DEV && questPreview) {
+      void import("./game/quest-preview")
+        .then(({ openQuestPreview }) =>
+          openQuestPreview(questPreview, ordersButton),
+        )
+        .catch(() => {
+          status.value = "Не удалось открыть примерку встречи.";
+        });
+    }
   },
   onLoadError: () => {
     status.value = "Не удалось загрузить карту. Попробуйте ещё раз.";
