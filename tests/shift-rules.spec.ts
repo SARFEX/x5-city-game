@@ -1,6 +1,13 @@
 import { expect, test } from "@playwright/test";
 import {
-  type ActionId,
+  chooseQuestAction,
+  type QuestInput,
+  type QuestState,
+  questView,
+  startQuest,
+} from "../src/game/quests";
+import {
+  applyQuestProgress,
   applyStopAction,
   arrive,
   canTravel,
@@ -8,6 +15,7 @@ import {
   finishShift,
   getStopActions,
   leaveStop,
+  type OrderId,
   orders,
   progress,
   type Shift,
@@ -21,7 +29,6 @@ import {
 } from "../src/game/shift";
 
 const oksanaOpens = 17 * 60;
-const storeTimes = { walk: 8, drive: 4 };
 
 function visit(shift: Shift, destination: StopId, minute = shift.minute + 1) {
   return arrive(
@@ -31,15 +38,44 @@ function visit(shift: Shift, destination: StopId, minute = shift.minute + 1) {
   );
 }
 
-function action(shift: Shift, id: ActionId) {
-  return getStopActions(shift).actions.find((option) => option.id === id);
+function scene(shift: Shift, id: OrderId, firstVisit = true) {
+  return startQuest({
+    id,
+    minute: shift.minute,
+    cargo: shift.cargo as QuestInput["cargo"],
+    delivered: shift.delivered[id],
+    servedVisit: shift.servedVisit,
+    firstVisit,
+    lastDelivery: orders.every(
+      (order) => order.id === id || shift.delivered[order.id] === order.boxes,
+    ),
+  });
 }
 
-function visitRuslan(cargo = 1) {
-  let shift = createShift();
-  if (cargo === 1)
-    shift = applyStopAction(visit(shift, "pavel"), "deliver-one");
-  return visit(shift, "ruslan");
+function advance(shift: Shift, quest: QuestState, ...actions: string[]) {
+  for (const id of actions) {
+    const next = chooseQuestAction(quest, id, quest.revision);
+    expect(next, `Quest should accept ${id} in ${quest.phase}`).not.toBe(quest);
+    quest = next;
+    shift = applyQuestProgress(shift, quest);
+  }
+  return { shift, quest };
+}
+
+function deliver(shift: Shift, id: OrderId) {
+  const actions =
+    id === "ruslan"
+      ? ["walk", "give", "map"]
+      : id === "lera"
+        ? ["text", "silent", "map"]
+        : [
+            "climb",
+            "ring",
+            "give",
+            ...(id === "tamara" ? ["decline"] : []),
+            "map",
+          ];
+  return advance(shift, scene(shift, id), ...actions).shift;
 }
 
 test("заказы и все запасы известны на старте смены", () => {
@@ -96,7 +132,7 @@ test("склад вмещает все шесть коробок при двух
 });
 
 test("склад перемещает по одной коробке в любую сторону, учитывая заполнение и время визита", () => {
-  let shift = applyStopAction(visit(createShift(), "pavel"), "deliver-one");
+  let shift = deliver(visit(createShift(), "pavel"), "pavel");
   shift = visit(shift, "warehouse");
   const loadedOne = transferWarehouseBox(shift, "load");
   expect(loadedOne).toMatchObject({
@@ -118,8 +154,8 @@ test("склад перемещает по одной коробке в любу
   });
   expect(transferWarehouseBox(returned, "load")).toEqual(loadedOne);
 
-  shift = applyStopAction(visit(loadedOne, "tamara"), "deliver-one");
-  shift = applyStopAction(visit(shift, "lera"), "deliver-one");
+  shift = deliver(visit(loadedOne, "tamara"), "tamara");
+  shift = deliver(visit(shift, "lera"), "lera");
   expect(transferWarehouseBox(shift, "unload")).toBe(shift);
   const backAtWarehouse = visit(shift, "warehouse");
   expect(
@@ -138,8 +174,8 @@ test("склад перемещает по одной коробке в любу
 });
 
 test("две коробки на складе занимают четыре минуты за визит, даже если первую выгрузили", () => {
-  let shift = applyStopAction(visit(createShift(), "pavel"), "deliver-one");
-  shift = applyStopAction(visit(shift, "tamara"), "deliver-one");
+  let shift = deliver(visit(createShift(), "pavel"), "pavel");
+  shift = deliver(visit(shift, "tamara"), "tamara");
   const atWarehouse = visit(shift, "warehouse");
   const loadOne = transferWarehouseBox(atWarehouse, "load");
   expect(loadOne).toMatchObject({
@@ -172,10 +208,7 @@ test("две коробки на складе занимают четыре ми
 });
 
 test("перенос коробки доступен только на складе и до окончания смены", () => {
-  const delivered = applyStopAction(
-    visit(createShift(), "pavel"),
-    "deliver-one",
-  );
+  const delivered = deliver(visit(createShift(), "pavel"), "pavel");
   const driving = leaveStop(delivered, "warehouse");
   expect(transferWarehouseBox(driving, "load")).toBe(driving);
 
@@ -197,16 +230,13 @@ test("перенос коробки доступен только на скла�
 });
 
 test("магазин отдаёт всю пару один раз и только в пустой кузов", () => {
-  let shift = visit(
-    applyStopAction(visit(createShift(), "pavel"), "deliver-one"),
-    "store",
-  );
-  expect(action(shift, "load")?.disabledReason).toBe(
+  let shift = visit(deliver(visit(createShift(), "pavel"), "pavel"), "store");
+  expect(getStopActions(shift).actions[0]?.disabledReason).toBe(
     "Для двух коробок нужен пустой кузов.",
   );
   expect(applyStopAction(shift, "load")).toBe(shift);
 
-  shift = applyStopAction(visit(shift, "lera"), "deliver-one");
+  shift = deliver(visit(shift, "lera"), "lera");
   shift = visit(shift, "store");
   const loaded = applyStopAction(shift, "load");
   expect(loaded).toMatchObject({
@@ -214,149 +244,141 @@ test("магазин отдаёт всю пару один раз и тольк�
     store: 0,
     minute: shift.minute + 4,
   });
-  shift = applyStopAction(visit(loaded, "tamara"), "deliver-one");
+  shift = deliver(visit(loaded, "tamara"), "tamara");
   shift = visit(shift, "store");
-  expect(action(shift, "load")?.disabledReason).toBe(
+  expect(getStopActions(shift).actions[0]?.disabledReason).toBe(
     "Партия из двух коробок уже получена.",
   );
   expect(applyStopAction(shift, "load")).toBe(shift);
 });
 
-test("ранний визит к Оксане позволяет уехать без передачи или дождаться окна", () => {
+test("ранний приезд к Оксане сохраняется при ожидании и исключает бонус", () => {
   const early = visit(createShift(), "oksana", oksanaOpens - 0.75);
-  expect(getStopActions(early)).toMatchObject({
-    message: "Оксана принимает с 17:00.",
-    actions: [{ id: "wait", minutes: 0.75 }],
+  const initial = scene(early, "oksana");
+  expect(questView(initial).actions).toContainEqual({
+    id: "wait",
+    label: "Дождаться 17:00",
+    minutes: 0.75,
   });
-  expect(applyStopAction(early, "deliver-two")).toBe(early);
   expect(leaveStop(early, "lera")).toMatchObject({
     minute: early.minute,
     cargo: 2,
     at: null,
   });
-  const waited = applyStopAction(early, "wait");
-  expect(waited).toMatchObject({ minute: oksanaOpens, cargo: 2, at: "oksana" });
-  expect(applyStopAction(waited, "wait")).toBe(waited);
-  const delivered = applyStopAction(waited, "deliver-two");
-  expect(progress(delivered)).toEqual({ addresses: 1, boxes: 2 });
-  expect(delivered).toMatchObject({ cargo: 0, minute: oksanaOpens + 6 });
-  expect(
-    applyStopAction(visit(visit(delivered, "lera"), "oksana"), "deliver-one")
-      .delivered.oksana,
-  ).toBe(2);
+  const opened = advance(early, initial, "wait", "climb", "ring");
+  expect(opened.shift).toMatchObject({
+    minute: oksanaOpens + 1,
+    cargo: 2,
+    at: "oksana",
+  });
+  const delivered = advance(opened.shift, opened.quest, "give-two", "map");
+  expect(progress(delivered.shift)).toEqual({ addresses: 1, boxes: 2 });
+  expect(delivered.shift).toMatchObject({
+    cargo: 0,
+    minute: oksanaOpens + 1,
+    bonus: false,
+  });
+
+  const cameBack = visit(visit(early, "warehouse"), "oksana");
+  const returned = advance(
+    cameBack,
+    scene(cameBack, "oksana", false),
+    "climb",
+    "ring",
+    "give-two",
+  );
+  expect(returned.shift.bonus).toBe(false);
 });
 
-test("частичная передача Оксане требует отдельного следующего визита", () => {
-  const oksana = visit(createShift(), "oksana", oksanaOpens);
-  const partial = applyStopAction(oksana, "deliver-one");
+test("частичная передача Оксане требует нового визита", () => {
+  const pavel = deliver(visit(createShift(), "pavel"), "pavel");
+  const oksana = visit(pavel, "oksana", oksanaOpens);
+  const partial = deliver(oksana, "oksana");
   expect(partial).toMatchObject({
-    minute: oksanaOpens + 4,
-    cargo: 1,
+    minute: oksanaOpens + 1,
+    cargo: 0,
     delivered: { oksana: 1 },
+    servedVisit: true,
   });
-  expect(progress(partial)).toEqual({ addresses: 0, boxes: 1 });
-  expect(applyStopAction(partial, "deliver-one")).toBe(partial);
+  expect(progress(partial)).toEqual({ addresses: 1, boxes: 2 });
+  expect(questView(scene(partial, "oksana", false)).actions).toEqual([
+    { id: "map", label: "На карту" },
+  ]);
   expect(leaveStop(partial, "oksana")).toBe(partial);
   expect(arrive(partial, "oksana", partial.minute)).toBe(partial);
 
-  const returned = visit(visit(partial, "warehouse"), "oksana");
-  expect(action(returned, "deliver-two")).toBeUndefined();
-  const complete = applyStopAction(returned, "deliver-one");
-  expect(progress(complete)).toEqual({ addresses: 1, boxes: 2 });
-  expect(complete.cargo).toBe(0);
-
-  const empty = visit(complete, "pavel");
-  expect(action(empty, "deliver-one")?.disabledReason).toMatch(
-    /Пополните груз/,
+  const loaded = transferWarehouseBox(visit(partial, "warehouse"), "load");
+  const back = visit(loaded, "oksana");
+  expect(back.servedVisit).toBe(false);
+  const complete = advance(
+    back,
+    scene(back, "oksana", false),
+    "climb",
+    "ring",
+    "give",
+    "map",
   );
-  expect(applyStopAction(empty, "deliver-one")).toBe(empty);
+  expect(progress(complete.shift)).toEqual({ addresses: 2, boxes: 3 });
+  expect(complete.shift).toMatchObject({ cargo: 0, bonus: false });
+  const empty = visit(complete.shift, "tamara");
+  expect(questView(scene(empty, "tamara")).art).toBe("empty");
 });
 
-test("более быстрый выбор у Руслана засчитывается только после выдачи следующим рейсом", () => {
-  const ruslan = visitRuslan();
-  expect(getStopActions(ruslan, storeTimes).bonusPreview).toEqual({
-    walk: 15,
-    drive: 13,
-    faster: "drive",
-  });
-  const chosen = applyStopAction(ruslan, "drive", storeTimes);
-  expect(chosen).toMatchObject({
-    minute: ruslan.minute + 5,
-    cargo: 0,
-    ruslanParking: "drive",
-    delivered: { ruslan: 1 },
-    bonus: false,
-  });
-  expect(applyStopAction(chosen, "drive", storeTimes)).toBe(chosen);
-  const toStore = leaveStop(chosen, "store", storeTimes.drive);
-  const stopped = stopOnRoad(toStore, chosen.minute + 0.75);
-  expect(stopped).toMatchObject({
-    at: null,
-    travelTo: null,
-    cargo: 0,
-    bonus: false,
-  });
-  expect(stopped.minute).toBe(chosen.minute + 0.75);
-  expect(applyStopAction(stopped, "load")).toBe(stopped);
-  const atStore = visit(stopped, "store", chosen.minute + storeTimes.drive);
-  expect(atStore.bonus).toBe(false);
-  const pickedUp = applyStopAction(atStore, "load");
-  expect(pickedUp).toMatchObject({ bonus: true, cargo: 2, store: 0 });
-  expect(
-    applyStopAction(visit(visit(pickedUp, "warehouse"), "store"), "load").bonus,
-  ).toBe(true);
-
-  const otherStop = visit(chosen, "warehouse");
-  expect(applyStopAction(visit(otherStop, "store"), "load").bonus).toBe(false);
-  const canceled = stopOnRoad(
-    leaveStop(chosen, "warehouse"),
-    chosen.minute + 0.25,
+test("две коробки Оксане с первого визита дают один бонус", () => {
+  const atOksana = visit(createShift(), "oksana", oksanaOpens);
+  const handedOver = advance(
+    atOksana,
+    scene(atOksana, "oksana"),
+    "climb",
+    "ring",
+    "give-two",
   );
-  expect(applyStopAction(visit(canceled, "store"), "load").bonus).toBe(false);
-});
-
-test("оба выбора у Руслана работают, а бонус учитывает равенство, груз, запас и границу смены", () => {
-  const ruslan = visitRuslan();
-  const walksFaster = { walk: 4, drive: 8 };
-  expect(getStopActions(ruslan, walksFaster).bonusPreview?.faster).toBe("walk");
-  const walked = applyStopAction(ruslan, "walk", walksFaster);
-  expect(walked).toMatchObject({
-    minute: ruslan.minute + 3,
-    ruslanParking: "walk",
-    delivered: { ruslan: 1 },
-  });
-  expect(applyStopAction(visit(walked, "store"), "load").bonus).toBe(true);
-
-  for (const drive of [6, 6 + 0.001]) {
-    const tie = { walk: 8, drive };
-    expect(getStopActions(ruslan, tie).bonusPreview).toBeUndefined();
-    const chosen = applyStopAction(ruslan, "walk", tie);
-    expect(applyStopAction(visit(chosen, "store"), "load").bonus).toBe(false);
-  }
-  expect(
-    getStopActions(visitRuslan(2), storeTimes).bonusPreview,
-  ).toBeUndefined();
-  let pickedUp = applyStopAction(visit(ruslan, "tamara"), "deliver-one");
-  pickedUp = applyStopAction(visit(pickedUp, "store"), "load");
-  pickedUp = applyStopAction(visit(pickedUp, "lera"), "deliver-one");
-  expect(
-    getStopActions(visit(pickedUp, "ruslan"), storeTimes).bonusPreview,
-  ).toBeUndefined();
-
-  const before = applyStopAction(visit(createShift(), "pavel"), "deliver-one");
-  const tooLate = visit(before, "ruslan", shiftEnd - 12.99);
-  expect(getStopActions(tooLate, storeTimes).bonusPreview).toBeUndefined();
-  const justFits = visit(before, "ruslan", shiftEnd - 13);
-  const chosen = applyStopAction(justFits, "drive", storeTimes);
-  const loaded = applyStopAction(visit(chosen, "store", shiftEnd - 4), "load");
-  expect(loaded).toMatchObject({
+  expect(handedOver.shift).toMatchObject({
+    minute: oksanaOpens + 1,
+    cargo: 0,
+    delivered: { oksana: 2 },
     bonus: true,
+  });
+  expect(getStopActions(handedOver.shift).actions).toEqual([]);
+  const afterStore = applyStopAction(visit(handedOver.shift, "store"), "load");
+  expect(afterStore).toMatchObject({ cargo: 2, store: 0, bonus: true });
+  expect(applyQuestProgress(afterStore, handedOver.quest)).toBe(afterStore);
+  const back = visit(afterStore, "oksana");
+  expect(questView(scene(back, "oksana", false)).text).toBe("Заказ выполнен.");
+  expect(applyQuestProgress(back, handedOver.quest)).toBe(back);
+});
+
+test("скрытая задержка Руслана входит во время смены после передачи", () => {
+  const atRuslan = visit(createShift(), "ruslan", shiftEnd - 6);
+  const handedOver = advance(
+    atRuslan,
+    scene(atRuslan, "ruslan"),
+    "drive",
+    "give",
+  );
+  expect(handedOver.shift).toMatchObject({
+    minute: shiftEnd - 4,
+    cargo: 1,
+    delivered: { ruslan: 1 },
+    endReason: null,
+  });
+  const queued = advance(handedOver.shift, handedOver.quest, "map", "queue");
+  expect(queued.shift).toMatchObject({ minute: shiftEnd, endReason: null });
+  expect(queued.quest.exit).toBeNull();
+  const ended = advance(queued.shift, queued.quest, "results");
+  expect(ended.shift).toMatchObject({
     minute: shiftEnd,
     endReason: "time",
+    delivered: { ruslan: 1 },
+    bonus: false,
   });
+  expect(progress(ended.shift)).toEqual({ addresses: 1, boxes: 1 });
+  expect(canTravel(ended.shift, 0)).toBe(false);
+  expect(getStopActions(ended.shift).actions).toEqual([]);
+  expect(finishShift(ended.shift)).toBe(ended.shift);
 });
 
-test("поездки и действия проверяют предел, учитывают точное время и закрывают смену", () => {
+test("поездки проверяют предел, а прерванная поездка учитывает пройденное время", () => {
   const before = createShift();
   expect(canTravel(before, shiftEnd - shiftStart)).toBe(true);
   expect(canTravel(before, shiftEnd - shiftStart + 0.001)).toBe(false);
@@ -366,58 +388,57 @@ test("поездки и действия проверяют предел, учи
   const toPavel = leaveStop(before, "pavel", 10);
   expect(canTravel(toPavel, 1)).toBe(false);
   expect(arrive(toPavel, "lera", shiftStart + 10)).toBe(toPavel);
-
-  const tooLate = visit(before, "pavel", shiftEnd - 2.99);
-  expect(action(tooLate, "deliver-one")?.disabledReason).toMatch(
-    /после конца смены/,
-  );
-  expect(applyStopAction(tooLate, "deliver-one")).toBe(tooLate);
-  const justFits = visit(before, "pavel", shiftEnd - 3 + 1e-10);
-  const delivered = applyStopAction(justFits, "deliver-one");
-  expect(delivered).toMatchObject({
-    endReason: "time",
-    minute: shiftEnd,
-    visited: { pavel: true, lera: false },
+  const stopped = stopOnRoad(toPavel, shiftStart + 2.75);
+  expect(stopped).toMatchObject({
+    at: null,
+    travelTo: null,
+    minute: shiftStart + 2.75,
+    visited: { pavel: false },
   });
-  expect(progress(delivered)).toEqual({ addresses: 1, boxes: 1 });
-  expect(canTravel(delivered, 0)).toBe(false);
-  expect(getStopActions(delivered).actions).toEqual([]);
-  expect(applyStopAction(delivered, "deliver-one")).toBe(delivered);
-  expect(finishShift(delivered)).toBe(delivered);
-
-  const partial = applyStopAction(
-    visit(before, "oksana", oksanaOpens),
-    "deliver-one",
-  );
-  const finished = finishShift(partial);
-  expect(finished).toMatchObject({
-    endReason: "manual",
-    minute: partial.minute,
-    delivered: { oksana: 1 },
-  });
-  expect(leaveStop(finished, "lera")).toBe(finished);
+  expect(finishShift(stopped)).toMatchObject({ endReason: "manual" });
+  const reachedLimit = visit(before, "pavel", shiftEnd);
+  expect(reachedLimit).toMatchObject({ minute: shiftEnd, endReason: "time" });
 });
 
-test("последняя передача закрывает всю смену, включая передачу ровно к сроку", () => {
+test("последняя передача оставляет время на подарок и завершает смену после прощания", () => {
   let shift = createShift();
-  shift = applyStopAction(visit(shift, "pavel"), "deliver-one");
-  shift = applyStopAction(visit(shift, "tamara"), "deliver-one");
+  shift = deliver(visit(shift, "tamara"), "tamara");
+  shift = deliver(visit(shift, "lera"), "lera");
+  shift = applyStopAction(visit(shift, "store"), "load");
+  const oksana = visit(shift, "oksana", oksanaOpens);
+  shift = advance(
+    oksana,
+    scene(oksana, "oksana"),
+    "climb",
+    "ring",
+    "give-two",
+    "map",
+  ).shift;
   shift = transferWarehouseBox(visit(shift, "warehouse"), "load");
   shift = transferWarehouseBox(shift, "load");
-  shift = applyStopAction(visit(shift, "lera"), "deliver-one");
-  shift = applyStopAction(visit(shift, "ruslan"), "walk");
-  shift = applyStopAction(visit(shift, "store"), "load");
+  shift = deliver(visit(shift, "ruslan"), "ruslan");
 
-  for (const minute of [oksanaOpens, shiftEnd - 6]) {
-    const delivered = applyStopAction(
-      visit(shift, "oksana", minute),
-      "deliver-two",
-    );
-    expect(delivered).toMatchObject({
-      endReason: "complete",
-      minute: minute + 6,
-      cargo: 0,
-    });
-    expect(progress(delivered)).toEqual({ addresses: 5, boxes: 6 });
-  }
+  const pavel = visit(shift, "pavel", shiftEnd - 6);
+  const delivered = advance(
+    pavel,
+    scene(pavel, "pavel"),
+    "climb",
+    "ring",
+    "give",
+  );
+  expect(delivered.shift).toMatchObject({
+    minute: shiftEnd - 5,
+    cargo: 0,
+    endReason: null,
+  });
+  expect(progress(delivered.shift)).toEqual({ addresses: 5, boxes: 6 });
+  const gifted = advance(delivered.shift, delivered.quest, "treat", "next");
+  expect(gifted.shift).toMatchObject({ minute: shiftEnd, endReason: null });
+  const ended = advance(gifted.shift, gifted.quest, "results");
+  expect(ended.shift).toMatchObject({
+    endReason: "complete",
+    minute: shiftEnd,
+    cargo: 0,
+    bonus: true,
+  });
 });

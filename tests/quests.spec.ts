@@ -163,6 +163,9 @@ test("Руслан: пустой кузов возвращает на карту
   const thanks = choose(choose(late, "drive"), "give");
   const queue = choose(thanks, "map");
   const cleared = choose(queue, "queue");
+  expect(questView(cleared).text).toBe(
+    "Смена закончилась, пока машины стояли.",
+  );
   expect(cleared).toMatchObject({
     minute: QUEST_END_MINUTE,
     delivered: 1,

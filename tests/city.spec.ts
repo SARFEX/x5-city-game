@@ -28,7 +28,7 @@ test("превью и полная поездка используют одно 
 
   await page.goto("/");
   const canvas = page.locator("#game canvas");
-  const status = page.getByRole("status");
+  const status = page.locator("#scene-status");
   const time = page.locator("#city-time");
   const chooser = page.getByRole("button", { name: "Куда едем?" });
   const progress = page.getByRole("progressbar", { name: "Прогресс поездки" });
@@ -82,7 +82,7 @@ test("после фоновой паузы поездка завершается
   await page.goto("/");
   await chooseStop(page, "pavel");
   const time = page.locator("#city-time");
-  const status = page.getByRole("status");
+  const status = page.locator("#scene-status");
   const eta = await previewArrival(status);
   const duration = (await page.locator("#trip-minutes").textContent()) ?? "";
   expect(duration).toMatch(durationText);
@@ -98,11 +98,17 @@ test("после фоновой паузы поездка завершается
   await expect(time).toHaveAttribute("datetime", eta);
   await expect(page.locator("#car-location")).toHaveText("Павел Ильич");
   await expect(page.locator("#drive-progress")).toBeHidden();
+  const encounter = page.locator(".quest-preview[open]");
+  await encounter.getByRole("button", { name: "Подняться" }).click();
+  await encounter.getByRole("button", { name: /Позвонить.*1 мин/ }).click();
+  await encounter.getByRole("button", { name: "Передать коробку" }).click();
+  await encounter.getByRole("button", { name: "На карту" }).click();
+  const afterDelivery = (await time.getAttribute("datetime")) ?? "";
   await chooseStop(page, "warehouse");
   await expect(page.locator("#trip-minutes")).toHaveText(duration);
   const returnEta = await previewArrival(status);
   expect(returnEta > eta).toBe(true);
-  await expect(time).toHaveAttribute("datetime", eta);
+  await expect(time).toHaveAttribute("datetime", afterDelivery);
 });
 
 test.describe("iPhone с уменьшенным движением", () => {
@@ -214,7 +220,7 @@ test("повторные остановки и осмотр другого ма�
   test.slow();
   await page.goto("/");
   await chooseStop(page, "pavel");
-  const status = page.getByRole("status");
+  const status = page.locator("#scene-status");
   const time = page.locator("#city-time");
   const depart = page.getByRole("button", { name: "Поехать" });
   const stop = page.getByRole("button", { name: "Стоп", exact: true });

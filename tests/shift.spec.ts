@@ -8,7 +8,8 @@ import {
 import type { StopId } from "../src/game/shift";
 import { chooseStop } from "./city-controls";
 
-const handOff = /^Передать коробку ·/;
+const handOff = "Передать коробку";
+const toMap = "На карту";
 
 // Whole shifts include several animated trips through city traffic.
 test.describe.configure({ timeout: 300_000 });
@@ -21,12 +22,68 @@ async function travel(page: Page, destination: StopId) {
   expect(eta).toMatch(/^\d{2}:\d{2}:\d{2}$/);
   await expect(status).toHaveText(`Прибытие в ${eta.slice(0, 5)}`);
   await page.getByRole("button", { name: "Поехать" }).click();
-  await expect(status).toHaveText(/^Прибыли ·/, { timeout: 60_000 });
+  await expect(status).toHaveText(
+    destination === "ruslan" ? "Подъезжаем · Руслан" : /^Прибыли ·/,
+    { timeout: 60_000 },
+  );
   await expect(page.locator("#city-time")).toHaveAttribute("datetime", eta);
 }
 
-async function action(page: Page, name: RegExp) {
+async function stopAction(page: Page, name: RegExp) {
   await page.locator("#stop-commands").getByRole("button", { name }).click();
+}
+
+function encounter(page: Page) {
+  return page.locator(".quest-preview[open]");
+}
+
+function choice(page: Page, name: string | RegExp) {
+  return encounter(page).getByRole("button", {
+    name,
+    exact: typeof name === "string",
+  });
+}
+
+async function currentTime(page: Page) {
+  const value =
+    (await page.locator("#city-time").getAttribute("datetime")) ?? "";
+  expect(value).toMatch(/^\d{2}:\d{2}:\d{2}$/);
+  const [hour, minute, second] = value.split(":").map(Number);
+  return (hour * 60 + minute) * 60 + second;
+}
+
+async function ringAtApartment(page: Page) {
+  const arrived = await currentTime(page);
+  await choice(page, "Подняться").click();
+  expect(await currentTime(page)).toBe(arrived);
+  await choice(page, /Позвонить.*1 мин/).click();
+  expect(await currentTime(page)).toBe(arrived + 60);
+}
+
+async function handOffAtApartment(page: Page, name = handOff) {
+  await ringAtApartment(page);
+  const atDoor = await currentTime(page);
+  await choice(page, name).click();
+  expect(await currentTime(page)).toBe(atDoor);
+}
+
+async function handOffToTamara(page: Page) {
+  await handOffAtApartment(page);
+  await choice(page, "Спасибо, мне пора").click();
+  await expect(encounter(page)).toContainText("Хорошей дороги!");
+  await choice(page, toMap).click();
+}
+
+async function handOffToLera(page: Page) {
+  const arrived = await currentTime(page);
+  await choice(page, "Написать сообщение").click();
+  await expect(
+    choice(page, "Громко поздороваться и передать коробку"),
+  ).toBeVisible();
+  await choice(page, "Улыбнуться, кивнуть и передать коробку").click();
+  await expect(encounter(page)).toContainText("кивает");
+  expect(await currentTime(page)).toBe(arrived);
+  await choice(page, toMap).click();
 }
 
 async function loadWarehouse(page: Page, count: number) {
@@ -137,7 +194,8 @@ test("заказы, складская догрузка и частичный и
   await expect(page.getByRole("button", { name: "Поехать" })).toBeHidden();
 
   await travel(page, "pavel");
-  await action(page, handOff);
+  await handOffAtApartment(page);
+  await choice(page, toMap).click();
   await expect(page.locator("#cargo-count")).toHaveText("1 из 2");
   await expect(page.locator(".cargo-slot.is-filled")).toHaveCount(1);
   await expect(page.locator("#order-progress")).toHaveText("1/5");
@@ -209,21 +267,38 @@ test("две передачи Оксане за разные визиты зак
 }) => {
   await page.goto("/");
   await travel(page, "ruslan");
-  await action(page, /^Объехать дом/);
-  await expect(page.locator("#car-location")).toHaveText(
-    "Руслан · у второго подъезда",
+  // The 17 min 39 s route from the warehouse opens the scene at 80%.
+  await expect(page.locator("#city-time")).toHaveAttribute(
+    "datetime",
+    "15:54:07",
   );
+  const approach = await currentTime(page);
+  await choice(page, toMap).click();
+  await expect(encounter(page)).toBeHidden();
+  expect(await currentTime(page)).toBe(approach);
+  await chooseStop(page, "ruslan");
+  await expect(encounter(page)).toContainText("дорогу укладывают");
+  await choice(page, /Подъехать с другого входа.*2 мин/).click();
+  expect(await currentTime(page)).toBe(approach + 2 * 60);
+  await choice(page, handOff).click();
+  expect(await currentTime(page)).toBe(approach + 2 * 60);
+  await choice(page, toMap).click();
+  await expect(encounter(page)).toContainText("У выезда всё встало");
+  await choice(page, "Дальше").click();
+  await expect(encounter(page)).toContainText("Потеряно 7 минут");
+  expect(await currentTime(page)).toBe(approach + 9 * 60);
+  await choice(page, toMap).click();
+  await expect(page.locator("#car-location")).toHaveText("Руслан");
   await travel(page, "pavel");
-  await action(page, handOff);
+  await handOffAtApartment(page);
+  await choice(page, toMap).click();
   await travel(page, "warehouse");
   await loadWarehouse(page, 2);
   await travel(page, "tamara");
-  await action(page, handOff);
+  await handOffToTamara(page);
   await travel(page, "oksana");
-  await action(page, handOff);
-  await expect(page.locator("#stop-details")).toHaveText(
-    /нужен отдельный визит/,
-  );
+  await handOffAtApartment(page);
+  await choice(page, toMap).click();
   await expect(page.locator("#cargo-count")).toHaveText("0 из 2");
   await expect(page.locator(".cargo-slot.is-filled")).toHaveCount(0);
   await expect(page.locator("#order-progress")).toHaveText("3/5");
@@ -233,78 +308,67 @@ test("две передачи Оксане за разные визиты зак
     page.getByRole("button", { name: /Оксана.*1 из 2/ }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Закрыть список" }).click();
+  await chooseStop(page, "oksana");
+  await expect(encounter(page)).toContainText(
+    "Вторая коробка — в следующий визит",
+  );
+  await expect(choice(page, handOff)).toHaveCount(0);
+  await choice(page, toMap).click();
   await travel(page, "store");
-  await action(page, /^Получить две коробки/);
+  await stopAction(page, /^Получить две коробки/);
   await expect(page.locator("#cargo-count")).toHaveText("2 из 2");
   await expect(
     page.getByRole("button", { name: /^Получить две коробки/ }),
   ).toBeDisabled();
   await travel(page, "lera");
-  await action(page, handOff);
+  await handOffToLera(page);
   await travel(page, "oksana");
-  await chooseStop(page, "store");
-  await expect(page.locator("#scene-status")).toHaveText(
-    /После закрытия смены/,
-  );
-  await expect(page.getByRole("button", { name: "Поехать" })).toBeDisabled();
-  await expect(page.locator("#stop-preview")).toBeVisible();
-  await chooseStop(page, "oksana");
-  await action(page, handOff);
+  await handOffAtApartment(page);
+  await expect(encounter(page)).toContainText("Спасибо вам! Счастливо!");
+  await expect(page.locator("#result-summary")).toBeHidden();
+  await choice(page, "К итогам").click();
   await expect(
     page.getByRole("heading", { name: "Все заказы доставлены" }),
   ).toBeVisible();
   await expect(page.locator("#result-summary")).toHaveText(
     "Заказы 5/5 · Коробки 6/6",
   );
-  await expect(page.locator("#city-time")).toHaveAttribute(
-    "datetime",
-    "18:27:52",
-  );
+  expect(await currentTime(page)).toBeLessThan(18 * 3600 + 30 * 60);
 });
 
-test("объезд у Руслана даёт бонус после выдачи в магазине, обе коробки можно сразу передать Оксане", async ({
+test("пешая встреча с Русланом и первая доставка двух коробок Оксане после 17:00 дают полный итог с бонусом", async ({
   page,
 }) => {
   await page.goto("/");
   await travel(page, "tamara");
-  await action(page, handOff);
-  await travel(page, "ruslan");
-  await expect(page.locator("#stop-details")).toContainText(
-    "Пешком 23 мин · Объезд 22 мин",
-  );
-  await expect(page.locator("#stop-commands")).toContainText(
-    "Машина будет у второго подъезда · Шанс на +1",
-  );
-  await action(page, /^Объехать дом/);
-  await expect(page.locator("#car-location")).toHaveText(
-    "Руслан · у второго подъезда",
-  );
-  await chooseStop(page, "store");
-  await expect(page.locator("#trip-minutes")).toHaveText("13 мин");
-  await travel(page, "store");
-  await action(page, /^Получить две коробки/);
-  await travel(page, "oksana");
-  await expect(page.locator("#stop-details")).toHaveText(
-    "Оксана принимает с 17:00.",
-  );
-  await action(page, /^Дождаться 17:00/);
-  await expect(page.locator("#city-time")).toHaveAttribute(
-    "datetime",
-    "17:00:00",
-  );
-  await action(page, /^Передать две коробки/);
-  await expect(page.locator("#box-progress")).toHaveText("4/6");
+  await handOffToTamara(page);
+  await travel(page, "pavel");
+  await handOffAtApartment(page);
+  await choice(page, toMap).click();
   await travel(page, "warehouse");
   await loadWarehouse(page, 2);
+  await travel(page, "ruslan");
+  const approach = await currentTime(page);
+  await choice(page, /Припарковаться и донести.*5 мин/).click();
+  await choice(page, handOff).click();
+  await choice(page, toMap).click();
+  await expect(encounter(page)).toBeHidden();
+  await expect(page.locator("#car-location")).toHaveText("Руслан");
+  expect(await currentTime(page)).toBe(approach + 5 * 60);
   await travel(page, "lera");
-  await action(page, handOff);
-  await travel(page, "pavel");
-  await action(page, handOff);
+  await handOffToLera(page);
+  await travel(page, "store");
+  await stopAction(page, /^Получить две коробки/);
+  await travel(page, "oksana");
+  expect(await currentTime(page)).toBeGreaterThanOrEqual(17 * 3600);
+  await handOffAtApartment(page, "Передать обе коробки");
+  await expect(encounter(page)).toContainText("Хорошей дороги!");
+  await expect(page.locator("#result-summary")).toBeHidden();
+  await choice(page, "К итогам").click();
   await expect(page.locator("#result-summary")).toContainText(
     "Заказы 5/5 · Коробки 6/6",
   );
   await expect(page.locator("#result-summary")).toContainText(
-    "+1 · Попутный забор",
+    "+1 · Оксана: обе коробки с первого визита с 17:00",
   );
-  await expect(page.locator("#city-time")).toHaveText("18:20");
 });

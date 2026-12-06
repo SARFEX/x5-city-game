@@ -1,6 +1,7 @@
+import type { QuestState } from "./quests";
+
 export type OrderId = "oksana" | "tamara" | "lera" | "ruslan" | "pavel";
 export type StopId = "warehouse" | "store" | OrderId;
-type RuslanBranch = "walk" | "drive";
 
 interface Order {
   id: OrderId;
@@ -18,8 +19,6 @@ export const storeLoadMinutes = 4;
 
 const warehouseHandlingMinutes = 4;
 const timeTolerance = 1e-8;
-const deliveryMinutes = { oksana: 4, tamara: 5, lera: 3, pavel: 3 };
-const ruslanMinutes = { walk: 3, drive: 5 };
 
 export const orders: readonly Order[] = [
   {
@@ -55,18 +54,11 @@ export interface Shift {
   readonly delivered: Readonly<Record<OrderId, number>>;
   readonly visited: Readonly<Record<OrderId, boolean>>;
   readonly servedVisit: boolean;
-  readonly ruslanParking: RuslanBranch;
-  readonly bonusPending: boolean;
   readonly bonus: boolean;
   readonly endReason: "complete" | "time" | "manual" | null;
 }
 
-export type ActionId =
-  | "load"
-  | "deliver-one"
-  | "deliver-two"
-  | "wait"
-  | RuslanBranch;
+export type ActionId = "load";
 
 export type WarehouseTransfer = "load" | "unload";
 
@@ -80,10 +72,7 @@ interface StopAction {
 interface StopActions {
   actions: readonly StopAction[];
   message?: string;
-  bonusPreview?: { walk: number; drive: number; faster: RuslanBranch };
 }
-
-type RuslanStoreTimes = Record<RuslanBranch, number>;
 
 export function createShift(): Shift {
   return {
@@ -102,8 +91,6 @@ export function createShift(): Shift {
       pavel: false,
     },
     servedVisit: false,
-    ruslanParking: "walk",
-    bonusPending: false,
     bonus: false,
     endReason: null,
   };
@@ -120,10 +107,6 @@ export function progress({ delivered }: Shift) {
   return { addresses, boxes };
 }
 
-export function durationInSeconds(minutes: number) {
-  return Math.round(minutes * 60);
-}
-
 function canSpend(shift: Shift, minutes: number) {
   return (
     shift.endReason === null &&
@@ -137,13 +120,12 @@ export function canTravel(shift: Shift, minutes: number) {
   return shift.travelTo === null && canSpend(shift, minutes);
 }
 
-function withMinute(shift: Shift, minute: number, complete = false): Shift {
+function withMinute(shift: Shift, minute: number): Shift {
   const atDeadline = minute >= shiftEnd - timeTolerance;
   return {
     ...shift,
     minute: atDeadline ? shiftEnd : minute,
-    endReason: complete ? "complete" : atDeadline ? "time" : null,
-    bonusPending: !complete && !atDeadline && shift.bonusPending,
+    endReason: atDeadline ? "time" : null,
   };
 }
 
@@ -157,7 +139,6 @@ export function leaveStop(
     ...shift,
     at: null,
     travelTo: destination,
-    bonusPending: shift.bonusPending && destination === "store",
   };
 }
 
@@ -174,7 +155,6 @@ export function arrive(shift: Shift, stop: StopId, minute: number): Shift {
           ? shift.visited
           : { ...shift.visited, [stop]: true },
       servedVisit: false,
-      ruslanParking: stop === "ruslan" ? "walk" : shift.ruslanParking,
     },
     minute,
   );
@@ -187,7 +167,7 @@ export function stopOnRoad(shift: Shift, minute: number): Shift {
 
 export function finishShift(shift: Shift): Shift {
   if (shift.endReason || shift.travelTo) return shift;
-  return { ...shift, endReason: "manual", bonusPending: false };
+  return { ...shift, endReason: "manual" };
 }
 
 export function warehouseTransferOptions(
@@ -239,185 +219,68 @@ export function transferWarehouseBox(
   );
 }
 
-function stopAction(
-  shift: Shift,
-  id: ActionId,
-  label: string,
-  minutes: number,
-  disabledReason?: string,
-): StopAction {
-  return {
-    id,
-    label,
-    minutes,
-    disabledReason:
-      disabledReason ??
-      (canSpend(shift, minutes)
-        ? undefined
-        : "Действие закончится после конца смены."),
-  };
-}
-
-function ruslanBonus(
-  shift: Shift,
-  storeTimes?: RuslanStoreTimes,
-): StopActions["bonusPreview"] {
-  if (shift.cargo !== 1 || shift.store !== cargoCapacity || !storeTimes) return;
-  const { walk, drive } = storeTimes;
-  if (
-    !Number.isFinite(walk) ||
-    !Number.isFinite(drive) ||
-    walk < 0 ||
-    drive < 0
-  )
-    return;
-
-  const walkTotal = ruslanMinutes.walk + walk + storeLoadMinutes;
-  const driveTotal = ruslanMinutes.drive + drive + storeLoadMinutes;
-  if (durationInSeconds(walkTotal) === durationInSeconds(driveTotal)) return;
-
-  const faster = walkTotal < driveTotal ? "walk" : "drive";
-  if (!canSpend(shift, Math.min(walkTotal, driveTotal))) return;
-  return { walk: walkTotal, drive: driveTotal, faster };
-}
-
-export function getStopActions(
-  shift: Shift,
-  storeTimes?: RuslanStoreTimes,
-): StopActions {
-  if (!shift.at || shift.at === "warehouse" || shift.endReason)
+export function getStopActions(shift: Shift): StopActions {
+  if (shift.at !== "store" || shift.travelTo || shift.endReason)
     return { actions: [] };
-  if (shift.at === "store") {
-    const reason =
-      shift.store === 0
-        ? "Партия из двух коробок уже получена."
-        : shift.cargo > 0
-          ? "Для двух коробок нужен пустой кузов."
-          : undefined;
-    return {
-      actions: [
-        stopAction(
-          shift,
-          "load",
-          "Получить две коробки",
-          storeLoadMinutes,
-          reason,
-        ),
-      ],
-    };
+  let disabledReason: string | undefined;
+  if (shift.store === 0) {
+    disabledReason = "Партия из двух коробок уже получена.";
+  } else if (shift.cargo > 0) {
+    disabledReason = "Для двух коробок нужен пустой кузов.";
+  } else if (!canSpend(shift, storeLoadMinutes)) {
+    disabledReason = "Действие закончится после конца смены.";
   }
-
-  const order = orders.find(({ id }) => id === shift.at);
-  if (!order) return { actions: [] };
-  const remaining = order.boxes - shift.delivered[order.id];
-  if (remaining === 0) return { actions: [], message: "Заказ выполнен." };
-  if (shift.servedVisit) {
-    return {
-      actions: [],
-      message: "За оставшейся коробкой нужен отдельный визит.",
-    };
-  }
-
-  if (order.opensAt !== undefined && shift.minute < order.opensAt) {
-    return {
-      actions: [
-        stopAction(
-          shift,
-          "wait",
-          "Дождаться 17:00",
-          order.opensAt - shift.minute,
-        ),
-      ],
-      message: "Оксана принимает с 17:00.",
-    };
-  }
-
-  const emptyCargo =
-    shift.cargo === 0 ? "Пополните груз, чтобы передать коробку." : undefined;
-  if (order.id === "ruslan") {
-    return {
-      actions: [
-        stopAction(
-          shift,
-          "walk",
-          "Донести пешком",
-          ruslanMinutes.walk,
-          emptyCargo,
-        ),
-        stopAction(
-          shift,
-          "drive",
-          "Объехать дом",
-          ruslanMinutes.drive,
-          emptyCargo,
-        ),
-      ],
-      bonusPreview: ruslanBonus(shift, storeTimes),
-    };
-  }
-
-  const actions = [
-    stopAction(
-      shift,
-      "deliver-one",
-      "Передать коробку",
-      deliveryMinutes[order.id],
-      emptyCargo,
-    ),
-  ];
-  if (remaining === 2) {
-    const needsTwo =
-      shift.cargo < 2 ? "В кузове должно быть две коробки." : undefined;
-    actions.push(
-      stopAction(shift, "deliver-two", "Передать две коробки", 6, needsTwo),
-    );
-  }
-  return { actions };
+  return {
+    actions: [
+      {
+        id: "load",
+        label: "Получить две коробки",
+        minutes: storeLoadMinutes,
+        disabledReason,
+      },
+    ],
+  };
 }
 
-export function applyStopAction(
-  shift: Shift,
-  id: ActionId,
-  storeTimes?: RuslanStoreTimes,
-): Shift {
-  const { actions, bonusPreview } = getStopActions(shift, storeTimes);
-  const action = actions.find((option) => option.id === id);
-  if (!shift.at || shift.at === "warehouse" || !action || action.disabledReason)
-    return shift;
+export function applyStopAction(shift: Shift, id: ActionId): Shift {
+  const action = getStopActions(shift).actions.find(
+    (option) => option.id === id,
+  );
+  if (!action || action.disabledReason) return shift;
+  return withMinute(
+    { ...shift, cargo: shift.store, store: 0 },
+    shift.minute + action.minutes,
+  );
+}
 
-  const minute = shift.minute + action.minutes;
-  if (id === "wait") return withMinute(shift, minute);
-  if (shift.at === "store") {
-    return withMinute(
-      {
-        ...shift,
-        cargo: shift.store,
-        store: 0,
-        bonus: shift.bonus || shift.bonusPending,
-        bonusPending: false,
-      },
-      minute,
-    );
+export function applyQuestProgress(shift: Shift, quest: QuestState): Shift {
+  if (
+    shift.at !== quest.id ||
+    shift.travelTo ||
+    !canSpend(shift, quest.minute - shift.minute)
+  ) {
+    return shift;
   }
 
-  const boxes = id === "deliver-two" ? 2 : 1;
-  const delivered = {
-    ...shift.delivered,
-    [shift.at]: shift.delivered[shift.at] + boxes,
+  const boxes = quest.delivered - shift.delivered[quest.id];
+  if (boxes < 0 || shift.cargo - boxes !== quest.cargo) return shift;
+
+  const delivered = boxes
+    ? { ...shift.delivered, [quest.id]: quest.delivered }
+    : shift.delivered;
+  let endReason: Shift["endReason"] = null;
+  if (quest.exit === "results") {
+    endReason = orders.every((order) => delivered[order.id] === order.boxes)
+      ? "complete"
+      : "time";
+  }
+  return {
+    ...shift,
+    minute: quest.minute,
+    cargo: quest.cargo,
+    delivered,
+    servedVisit: quest.servedVisit,
+    bonus: shift.bonus || quest.bonus > 0,
+    endReason,
   };
-  const ruslanBranch = id === "walk" || id === "drive" ? id : undefined;
-  const complete = orders.every((order) => delivered[order.id] === order.boxes);
-  return withMinute(
-    {
-      ...shift,
-      cargo: shift.cargo - boxes,
-      delivered,
-      servedVisit: true,
-      ruslanParking: ruslanBranch ?? shift.ruslanParking,
-      bonusPending:
-        ruslanBranch !== undefined && bonusPreview?.faster === ruslanBranch,
-    },
-    minute,
-    complete,
-  );
 }

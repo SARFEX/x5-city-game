@@ -1,6 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { createRoadGraph } from "../src/city/navigation";
-import { startAtRoadPosition } from "../src/city/route-resume";
+import {
+  endAtRouteMinute,
+  startAtRoadPosition,
+} from "../src/city/route-resume";
 
 test("выбирает привязку по пройденной стоимости и сохраняет связность дороги", () => {
   const graph = createRoadGraph({
@@ -63,4 +66,36 @@ test("доводит машину до парковки при совпаден�
   const resumed = startAtRoadPosition(route, position, point);
   expect(resumed.segments[0].points).toEqual([position, point]);
   expect(resumed.minutes).toBe(0);
+});
+
+test("заканчивает подъезд в точке, соответствующей 80% дорожной стоимости", () => {
+  const route = {
+    minutes: 10,
+    segments: [
+      {
+        kind: "local" as const,
+        points: [
+          { x: 0, y: 0 },
+          { x: 10, y: 0 },
+        ],
+        minutesAtPoints: [0, 4],
+      },
+      {
+        kind: "arterial" as const,
+        points: [
+          { x: 10, y: 0 },
+          { x: 40, y: 0 },
+          { x: 40, y: 40 },
+        ],
+        minutesAtPoints: [0, 3, 6],
+      },
+    ],
+  };
+  const approach = endAtRouteMinute(route, route.minutes * 0.8);
+  expect(approach.minutes).toBe(8);
+  expect(approach.segments[0]).toBe(route.segments[0]);
+  expect(approach.segments.at(-1)?.minutesAtPoints).toEqual([0, 3, 4]);
+  const end = approach.segments.at(-1)?.points.at(-1);
+  expect(end?.x).toBe(40);
+  expect(end?.y).toBeCloseTo(40 / 3, 10);
 });

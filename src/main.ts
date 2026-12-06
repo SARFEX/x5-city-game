@@ -11,12 +11,20 @@ import {
 import { applyArterialLanes } from "./city/driving-lanes";
 import { type DrivingRoute, roundIntersections } from "./city/intersections";
 import { createRoadGraph, type GraphRoute } from "./city/navigation";
-import { startAtRoadPosition } from "./city/route-resume";
+import { endAtRouteMinute, startAtRoadPosition } from "./city/route-resume";
 import { createTrafficRoutes } from "./city/traffic-routes";
 import { CityScene, type DriveStop } from "./game/city-scene";
 import { createGameConfig } from "./game/config";
+import { openQuestDialog, openQuestPreview } from "./game/quest-preview";
+import {
+  type QuestState,
+  questTriggerProgress,
+  reopenQuest,
+  startQuest,
+} from "./game/quests";
 import {
   type ActionId,
+  applyQuestProgress,
   applyStopAction,
   arrive as arriveAtStop,
   canTravel,
@@ -24,6 +32,8 @@ import {
   finishShift,
   getStopActions,
   leaveStop,
+  type OrderId,
+  orders,
   stopOnRoad as recordRoadStop,
   transferWarehouseBox,
 } from "./game/shift";
@@ -43,6 +53,7 @@ interface Trip {
   route: DrivingRoute;
   graphRoute: GraphRoute;
   graphOffset: number;
+  approach: boolean;
   start: number;
   arrival: number;
 }
@@ -80,11 +91,14 @@ const roadToggle = element(".road-toggle");
 const warehouseTitle = element<HTMLButtonElement>("#open-warehouse");
 
 let parking = warehouse.parking;
-let roadside: { trip: Trip; stop: DriveStop; graphOffset: number } | null =
-  null;
+let roadside: {
+  position: DriveStop["position"];
+  resume?: { trip: Trip; remaining: DrivingRoute; graphOffset: number };
+} | null = null;
 let shift = createShift();
 let preview: Trip | null = null;
 let inProgress: Trip | null = null;
+let visit: QuestState | null = null;
 
 const warehouseDialog = createWarehouseDialog((direction) => {
   const next = transferWarehouseBox(shift, direction);
@@ -103,25 +117,13 @@ function openWarehouse() {
 const cityStops = new Map<string, CityStop>(
   stops.map((stop) => [stop.id, stop]),
 );
-const ruslan = cityStops.get("ruslan");
-const store = cityStops.get("store");
-const ruslanStoreTimes =
-  ruslan && store
-    ? {
-        walk:
-          graph.findRoute(ruslan.parking, store.parking)?.minutes ?? Infinity,
-        drive:
-          graph.findRoute(ruslanAlternateParking, store.parking)?.minutes ??
-          Infinity,
-      }
-    : undefined;
-
 function planTrip(destination: CityStop): Trip | null {
-  if (roadside?.trip.destination.id === destination.id) {
+  const resume = roadside?.resume;
+  if (resume?.trip.destination.id === destination.id) {
     return {
-      ...roadside.trip,
-      route: roadside.stop.remaining,
-      graphOffset: roadside.graphOffset,
+      ...resume.trip,
+      route: resume.remaining,
+      graphOffset: resume.graphOffset,
       start: shift.minute,
     };
   }
@@ -136,15 +138,22 @@ function planTrip(destination: CityStop): Trip | null {
   if (roadside) {
     route = startAtRoadPosition(
       route,
-      roadside.stop.position,
+      roadside.position,
       graph.pointAt(parking),
     );
   }
+  const trigger =
+    destination.id === "ruslan"
+      ? questTriggerProgress(destination.id, shift.delivered.ruslan)
+      : 1;
+  if (trigger < 1)
+    route = endAtRouteMinute(route, graphRoute.minutes * trigger);
   return {
     destination,
     route,
     graphRoute,
     graphOffset: 0,
+    approach: trigger < 1,
     start: shift.minute,
     arrival: shift.minute + route.minutes,
   };
@@ -170,7 +179,7 @@ function showTripPanel(
 
 function showCurrentStop(stop: CityStop, focus = false) {
   showTripPanel("stop");
-  const service = getStopActions(shift, ruslanStoreTimes);
+  const service = getStopActions(shift);
   hud.showStop(
     stop,
     {
@@ -179,6 +188,47 @@ function showCurrentStop(stop: CityStop, focus = false) {
     },
     focus,
   );
+}
+
+function openVisit(id: OrderId, firstVisit: boolean) {
+  const stop = cityStops.get(id);
+  if (!stop || shift.at !== id || shift.endReason) return;
+
+  visit =
+    visit?.id === id
+      ? reopenQuest(visit)
+      : startQuest({
+          id,
+          minute: shift.minute,
+          cargo: shift.cargo as QuestState["cargo"],
+          delivered: shift.delivered[id],
+          firstVisit,
+          lastDelivery: orders.every(
+            (order) =>
+              order.id === id || shift.delivered[order.id] === order.boxes,
+          ),
+        });
+
+  openQuestDialog(visit, {
+    returnFocus: ordersButton,
+    onProgress: (next) => {
+      visit = next;
+      shift = applyQuestProgress(shift, next);
+      if (!next.exit) renderShift();
+    },
+    onExit: (next) => {
+      if (id === "ruslan" && roadside && next.parking === "home") {
+        parking = stop.parking;
+        roadside = null;
+        scene.placeCar(graph.pointAt(parking));
+      }
+      scene.sys.resume();
+      status.value = `Машина здесь · ${stop.label}`;
+      renderShift();
+      if (next.exit === "map") showCurrentStop(stop);
+    },
+  });
+  scene.sys.pause();
 }
 
 function selectStop(stop: CityStop, focus = false) {
@@ -191,6 +241,7 @@ function selectStop(stop: CityStop, focus = false) {
     status.value = `Машина здесь · ${stop.label}`;
     showCurrentStop(stop, focus);
     if (stop.id === "warehouse") openWarehouse();
+    else if (stop.id !== "store") openVisit(stop.id, false);
     return;
   }
 
@@ -266,15 +317,33 @@ function finishTrip() {
 
 function arrive(trip: Trip) {
   if (inProgress !== trip) return;
-  parking = trip.destination.parking;
+  const stop = trip.destination;
+  parking = stop.parking;
   roadside = null;
-  shift = arriveAtStop(shift, trip.destination.id, trip.arrival);
-  carLocation.textContent = trip.destination.label;
-  status.value = `Прибыли · ${trip.destination.label}`;
+  if (trip.approach) {
+    parking = graph.parkingAt(
+      trip.graphRoute,
+      trip.graphOffset + trip.route.minutes,
+    );
+    const position =
+      trip.route.segments.at(-1)?.points.at(-1) ?? graph.pointAt(parking);
+    roadside = { position };
+  }
+  const resident =
+    stop.id !== "warehouse" && stop.id !== "store" ? stop.id : null;
+  const firstVisit = resident !== null && !shift.visited[resident];
+  shift = arriveAtStop(shift, stop.id, trip.arrival);
+  carLocation.textContent = stop.label;
+  status.value = `${trip.approach ? "Подъезжаем" : "Прибыли"} · ${stop.label}`;
   finishTrip();
   if (!shift.endReason) {
-    showCurrentStop(trip.destination, true);
-    if (trip.destination.id === "warehouse") openWarehouse();
+    if (resident) {
+      showCurrentStop(stop);
+      openVisit(resident, firstVisit);
+    } else {
+      showCurrentStop(stop, true);
+      if (stop.id === "warehouse") openWarehouse();
+    }
   }
 }
 
@@ -286,7 +355,10 @@ function stopOnRoad(trip: Trip, stop: DriveStop) {
     trip.graphOffset + stop.spentMinutes,
   );
   parking = graph.parkingAt(trip.graphRoute, graphOffset);
-  roadside = { trip, stop, graphOffset };
+  roadside = {
+    position: stop.position,
+    resume: { trip, remaining: stop.remaining, graphOffset },
+  };
   carLocation.textContent = "На дороге";
   status.value = `Остановились · В пути ${formatDuration(stop.spentMinutes)}`;
   finishTrip();
@@ -297,17 +369,8 @@ function stopOnRoad(trip: Trip, stop: DriveStop) {
 }
 
 function takeStopAction(action: ActionId) {
-  const next = applyStopAction(shift, action, ruslanStoreTimes);
+  const next = applyStopAction(shift, action);
   if (next === shift) return;
-  if (next.ruslanParking === "drive" && shift.ruslanParking === "walk") {
-    const from = graph.pointAt(parking);
-    parking = ruslanAlternateParking;
-    const point = graph.pointAt(parking);
-    const heading =
-      (Math.atan2(point.y - from.y, point.x - from.x) * 180) / Math.PI;
-    scene.placeCar(point, heading);
-    carLocation.textContent = "Руслан · у второго подъезда";
-  }
   shift = next;
   renderShift();
   const stop = shift.at && cityStops.get(shift.at);
@@ -328,6 +391,7 @@ const hud = createShiftHud({
     shift = createShift();
     parking = warehouse.parking;
     roadside = null;
+    visit = null;
     scene.placeCar(graph.pointAt(parking));
     scene.restartTraffic();
     carLocation.textContent = warehouse.label;
@@ -357,18 +421,13 @@ const scene = new CityScene({
       "quest-preview",
     );
     if (import.meta.env.DEV && questPreview) {
-      void import("./game/quest-preview")
-        .then(({ openQuestPreview }) => {
-          const dialog = openQuestPreview(questPreview, ordersButton);
-          if (!dialog || !scene.sys.isActive()) return;
-          scene.sys.pause();
-          dialog.addEventListener("close", () => scene.sys.resume(), {
-            once: true,
-          });
-        })
-        .catch(() => {
-          status.value = "Не удалось открыть примерку встречи.";
+      const dialog = openQuestPreview(questPreview, ordersButton);
+      if (dialog && scene.sys.isActive()) {
+        scene.sys.pause();
+        dialog.addEventListener("close", () => scene.sys.resume(), {
+          once: true,
         });
+      }
     }
   },
   onLoadError: () => {
@@ -418,6 +477,7 @@ depart.addEventListener("click", () => {
   const next = leaveStop(shift, trip.destination.id, trip.route.minutes);
   if (next === shift) return;
   shift = next;
+  visit = null;
   preview = null;
   inProgress = trip;
   showTripPanel("driving", trip.destination.label);
@@ -425,7 +485,7 @@ depart.addEventListener("click", () => {
   stopDrive.disabled = false;
   carLocation.textContent = "В пути";
   status.value = `Прибытие в ${formatTime(trip.arrival)}`;
-  const totalMinutes = trip.graphOffset + trip.route.minutes;
+  const totalMinutes = trip.graphRoute.minutes;
   scene.drive(trip.route, {
     onTime: (spentMinutes) => {
       if (inProgress !== trip) return;

@@ -34,6 +34,7 @@ export function formatDuration(minutes: number): string {
 }
 
 const totalBoxes = orders.reduce((total, order) => total + order.boxes, 0);
+const leraArrivalNote = "По приезде напишите, пожалуйста.";
 
 export function stopPreview(
   shift: Shift,
@@ -52,17 +53,19 @@ export function stopPreview(
   if (!order) return "";
   const remaining = order.boxes - shift.delivered[order.id];
   if (!remaining) return "Доставка выполнена.";
+  const contact = order.id === "lera" ? leraArrivalNote : "";
   if (compact) {
     const window =
       order.opensAt !== undefined && eta < order.opensAt
         ? `Принимает с ${formatTime(order.opensAt)}`
         : "";
-    return [window, shift.cargo === 0 ? "Кузов пуст" : ""]
+    return [window, shift.cargo === 0 ? "Кузов пуст" : "", contact]
       .filter(Boolean)
       .join(" · ");
   }
   const cargo = `Осталось доставить ${remaining} · В кузове ${shift.cargo}`;
-  if (order.opensAt === undefined) return cargo;
+  if (order.opensAt === undefined)
+    return [cargo, contact].filter(Boolean).join(" · ");
   const opens = formatTime(order.opensAt);
   return `${cargo} · ${eta < order.opensAt ? `До ${opens} придётся подождать` : `Принимает с ${opens}`}`;
 }
@@ -172,7 +175,11 @@ export function createShiftHud(handlers: {
         count === order.boxes ? "Доставлено" : `${count} из ${order.boxes}`;
       const opens =
         order.opensAt === undefined ? "" : ` · с ${formatTime(order.opensAt)}`;
-      description.textContent = `${order.landmark} · ${status}${opens}`;
+      const contact =
+        order.id === "lera" && count < order.boxes
+          ? ` · ${leraArrivalNote}`
+          : "";
+      description.textContent = `${order.landmark} · ${status}${opens}${contact}`;
       card.setAttribute(
         "aria-current",
         shift.at === order.id ? "location" : "false",
@@ -198,7 +205,7 @@ export function createShiftHud(handlers: {
     resultSummary.replaceChildren(summary);
     if (shift.bonus) {
       const bonus = document.createElement("p");
-      bonus.textContent = "+1 · Попутный забор";
+      bonus.textContent = "+1 · Оксана: обе коробки с первого визита с 17:00";
       resultSummary.append(bonus);
     }
     resultOrders.replaceChildren(
@@ -208,9 +215,11 @@ export function createShiftHud(handlers: {
         const status =
           count === order.boxes
             ? "Доставлено"
-            : shift.visited[order.id]
-              ? "Побывали по адресу"
-              : "Не посетили";
+            : count > 0
+              ? "Частично доставлено"
+              : shift.visited[order.id]
+                ? "Побывали по адресу"
+                : "Не посетили";
         row.textContent = `${order.label} · ${count} из ${order.boxes} · ${status}`;
         return row;
       }),
@@ -234,40 +243,32 @@ export function createShiftHud(handlers: {
       "aria-labelledby",
       atWarehouse ? "open-warehouse" : "stop-title",
     );
-    const bonus = service.bonusPreview;
-    const text = bonus
-      ? `До выдачи в «Пятёрочке» · Пешком ${formatDuration(bonus.walk)} · Объезд ${formatDuration(bonus.drive)}. Заберите коробки следующим рейсом для +1.`
-      : service.message;
+    const text = service.message;
     details.textContent = text ?? "";
     details.hidden = !text;
     commands.replaceChildren();
+    if (!atWarehouse && stop.id !== "store") {
+      const row = document.createElement("div");
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "primary-button";
+      button.textContent = "Открыть встречу";
+      button.addEventListener("click", () => handlers.onSelect(stop.id));
+      row.append(button);
+      commands.append(row);
+    }
     for (const action of service.actions) {
       const row = document.createElement("div");
       const button = document.createElement("button");
       button.type = "button";
       button.textContent = `${action.label} · ${formatDuration(action.minutes)}`;
       button.disabled = Boolean(action.disabledReason);
-      if (
-        service.actions.length === 1 ||
-        action.id === bonus?.faster ||
-        (action.id === "deliver-two" && !action.disabledReason)
-      ) {
-        button.classList.add("primary-button");
-      }
+      button.classList.add("primary-button");
       button.addEventListener("click", () => handlers.onAction(action.id));
       row.append(button);
       if (action.disabledReason) {
         const note = document.createElement("small");
         note.textContent = action.disabledReason;
-        row.append(note);
-      } else if (action.id === "walk" || action.id === "drive") {
-        const note = document.createElement("small");
-        const parking =
-          action.id === "walk"
-            ? "Машина останется у арки"
-            : "Машина будет у второго подъезда";
-        note.textContent =
-          action.id === bonus?.faster ? `${parking} · Шанс на +1` : parking;
         row.append(note);
       }
       commands.append(row);

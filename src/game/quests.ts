@@ -46,6 +46,7 @@ type QuestPhase =
   | "ruslan-thanks"
   | "ruslan-queue"
   | "ruslan-cleared"
+  | "ruslan-shift-ended"
   | "oksana-early"
   | "oksana-door"
   | "oksana-partial"
@@ -319,6 +320,13 @@ export function questView(state: QuestState): QuestView {
         "Машины тронулись. Потеряно 7 минут.",
         exit,
       );
+    case "ruslan-shift-ended":
+      return render(
+        state,
+        "ruslan-queue",
+        "Смена закончилась, пока машины стояли.",
+        results,
+      );
     case "oksana-early":
       return render(
         state,
@@ -458,7 +466,10 @@ export function questView(state: QuestState): QuestView {
 }
 
 function leave(state: QuestState): QuestState {
-  return { ...state, exit: shouldShowResults(state) ? "results" : "map" };
+  return {
+    ...state,
+    exit: shouldShowResults(state) ? "results" : "map",
+  };
 }
 
 function handoff(state: QuestState, boxes: 1 | 2): QuestState {
@@ -557,14 +568,16 @@ export function chooseQuestAction(
             ? "Доставщик громко говорит: «Здравствуйте, Лера!»\nЛера подхватывает коробку. «Здравствуйте! Спасибо»."
             : "Доставщик улыбается, кивает и протягивает коробку. Лера принимает её обеими руками.",
       };
-    case "queue":
+    case "queue": {
+      const cleared = fitsShift(updated, ruslanDelay);
       return {
         ...updated,
         minute: useTime(updated, ruslanDelay),
         parking: "home",
-        phase: "ruslan-cleared",
-        outcome: "Потеряно 7 минут.",
+        phase: cleared ? "ruslan-cleared" : "ruslan-shift-ended",
+        outcome: cleared ? "Потеряно 7 минут." : "Смена закончилась в очереди.",
       };
+    }
     case "tea":
       return { ...updated, phase: "tamara-tea", outcome: "Остались на чай." };
     case "decline":

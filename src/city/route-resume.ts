@@ -1,7 +1,48 @@
-import type { DrivingRoute } from "./intersections";
+import type { DrivingRoute, DrivingSegment } from "./intersections";
 import type { Point } from "./navigation";
 
 const mergeDistance = 24;
+
+/** Trim the visible trajectory on the same cost scale as the route clock. */
+export function endAtRouteMinute(
+  route: DrivingRoute,
+  minutes: number,
+): DrivingRoute {
+  if (minutes <= 0) return { minutes: 0, segments: [] };
+  if (minutes >= route.minutes) return route;
+
+  const segments: DrivingSegment[] = [];
+  let remaining = minutes;
+  for (const segment of route.segments) {
+    const samples = segment.minutesAtPoints;
+    const cost = samples?.at(-1) ?? 0;
+    if (!samples || cost <= remaining) {
+      segments.push(segment);
+      remaining -= cost;
+      if (remaining === 0) break;
+      continue;
+    }
+
+    const end = samples.findIndex((minute) => minute >= remaining);
+    const from = segment.points[end - 1];
+    const to = segment.points[end];
+    const fraction =
+      (remaining - samples[end - 1]) / (samples[end] - samples[end - 1]);
+    segments.push({
+      ...segment,
+      points: [
+        ...segment.points.slice(0, end),
+        {
+          x: from.x + (to.x - from.x) * fraction,
+          y: from.y + (to.y - from.y) * fraction,
+        },
+      ],
+      minutesAtPoints: [...samples.slice(0, end), remaining],
+    });
+    break;
+  }
+  return { segments, minutes };
+}
 
 export function startAtRoadPosition(
   route: DrivingRoute,
