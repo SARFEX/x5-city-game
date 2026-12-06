@@ -24,11 +24,7 @@ test("карточка доставки показывает остаток за
     id: "lera",
     name: "Лера",
     bonus: 0,
-    remaining: [
-      { id: "oksana", name: "Оксана", boxes: 1 },
-      { id: "tamara", name: "Тамара", boxes: 1 },
-      { id: "ruslan", name: "Руслан", boxes: 1 },
-    ],
+    remaining: ["Оксана", "Тамара", "Руслан"],
   });
   const reopened = reopenQuest(exit);
   expect(

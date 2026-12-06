@@ -301,12 +301,12 @@ test("заказы, складская догрузка и частичный и
   ).toBeFocused();
   await expect(card.getByText("Павел Ильич", { exact: true })).toBeVisible();
   await expect(
-    card.getByText("Остались задания", { exact: true }),
+    card.getByText("Оставшиеся задания", { exact: true }),
   ).toBeVisible();
   await expect(card.getByRole("listitem")).toHaveCount(4);
   await expect(
     card.getByRole("listitem").filter({ hasText: "Оксана" }),
-  ).toContainText("2 коробки");
+  ).toHaveText("Оксана");
   await expect(card.getByText("+1 бонусное очко", { exact: true })).toHaveCount(
     0,
   );
@@ -454,7 +454,7 @@ test("две передачи Оксане за разные визиты зак
   await expect(remainingCard.getByRole("listitem")).toHaveCount(1);
   await expect(
     remainingCard.getByRole("listitem").filter({ hasText: "Оксана" }),
-  ).toContainText("1 коробка");
+  ).toHaveText("Оксана");
   await choice(page, toMap).click();
   await travel(page, "oksana");
   await handOffAtApartment(page);

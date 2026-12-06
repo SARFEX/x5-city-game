@@ -5,7 +5,7 @@ export interface QuestCompletion {
   id: OrderId;
   name: string;
   bonus: number;
-  remaining: readonly { id: OrderId; name: string; boxes: number }[];
+  remaining: readonly string[];
 }
 
 export function getQuestCompletion(
@@ -27,10 +27,8 @@ export function getQuestCompletion(
     id: order.id,
     name: order.label,
     bonus: Math.max(0, final.bonus - initial.bonus),
-    remaining: orders.flatMap(({ id, label, boxes }) =>
-      id !== order.id && deliveries[id] < boxes
-        ? [{ id, name: label, boxes: boxes - deliveries[id] }]
-        : [],
-    ),
+    remaining: orders
+      .filter(({ id, boxes }) => id !== order.id && deliveries[id] < boxes)
+      .map(({ label }) => label),
   };
 }

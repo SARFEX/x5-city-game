@@ -50,7 +50,7 @@ export function createQuestCompletionCard(
   remaining.className = "quest-completion__remaining";
   const listTitle = document.createElement("h3");
   listTitle.textContent = completion.remaining.length
-    ? "Остались задания"
+    ? "Оставшиеся задания"
     : "Все задания выполнены";
   remaining.append(listTitle);
 
@@ -58,13 +58,14 @@ export function createQuestCompletionCard(
     const list = document.createElement("ul");
     list.className = "quest-completion__list";
     list.setAttribute("role", "list");
-    for (const { name, boxes } of completion.remaining) {
+    for (const name of completion.remaining) {
       const item = document.createElement("li");
+      const square = document.createElement("span");
+      square.className = "quest-completion__checkbox";
+      square.setAttribute("aria-hidden", "true");
       const label = document.createElement("span");
       label.textContent = name;
-      const count = document.createElement("span");
-      count.textContent = `${boxes} ${boxes === 1 ? "коробка" : "коробки"}`;
-      item.append(label, count);
+      item.append(square, label);
       list.append(item);
     }
     remaining.append(list);
