@@ -117,21 +117,13 @@ function stroke(
 function drawStopMarker(
   graphics: Phaser.GameObjects.Graphics,
   stop: CityStop,
-  occupied = false,
   completed = false,
 ) {
   const { id } = stop;
   const color =
     id === "warehouse" ? 0x23643d : id === "store" ? 0xcd2824 : 0x285e91;
-  graphics.clear();
-  if (occupied) {
-    graphics
-      .lineStyle(5, markerInk)
-      .strokeCircle(0, 0, 21)
-      .lineStyle(3, markerAccent)
-      .strokeCircle(0, 0, 21);
-  }
   graphics
+    .clear()
     .fillStyle(0x1b2b24, 0.65)
     .fillTriangle(-10, 8, 10, 8, 0, 20)
     .fillCircle(0, 1, 15)
@@ -187,7 +179,6 @@ export class CityScene extends Phaser.Scene {
     stop: CityStop;
     marker: Phaser.GameObjects.Graphics;
     order: (typeof orders)[number] | undefined;
-    occupied: boolean;
     completed: boolean;
   }[] = [];
   private traffic: ReturnType<typeof createCityTraffic> | null = null;
@@ -277,7 +268,6 @@ export class CityScene extends Phaser.Scene {
         stop,
         marker,
         order: orders.find(({ id }) => id === stop.id),
-        occupied: false,
         completed: false,
       };
     });
@@ -491,16 +481,14 @@ export class CityScene extends Phaser.Scene {
     this.followVehicle();
   }
 
-  setStopProgress(current: Shift["at"], delivered: Shift["delivered"]) {
+  setStopProgress(delivered: Shift["delivered"]) {
     for (const pin of this.stopMarkers) {
-      const occupied = pin.stop.id === current;
       const completed = Boolean(
         pin.order && delivered[pin.order.id] === pin.order.boxes,
       );
-      if (pin.occupied === occupied && pin.completed === completed) continue;
-      pin.occupied = occupied;
+      if (pin.completed === completed) continue;
       pin.completed = completed;
-      drawStopMarker(pin.marker, pin.stop, occupied, completed);
+      drawStopMarker(pin.marker, pin.stop, completed);
     }
   }
 
@@ -559,10 +547,7 @@ export class CityScene extends Phaser.Scene {
 
     const spentMinutes = motion.minutesAt(trip.elapsed);
     const stopped = braking && braking.elapsed >= brakingDuration;
-    if (stopped) {
-      this.trip = null;
-      this.flashLocator();
-    }
+    if (stopped) this.trip = null;
     callbacks.onTime(spentMinutes);
     if (stopped) {
       callbacks.onStop({
@@ -648,11 +633,13 @@ export class CityScene extends Phaser.Scene {
 
     this.locator.clear();
     if (overlaps(bounds, this.cameraBounds())) {
-      const opacity = Phaser.Math.Clamp(
-        (this.locatorUntil - performance.now()) / locatorFadeDuration,
-        0,
-        1,
-      );
+      const opacity = this.trip
+        ? Phaser.Math.Clamp(
+            (this.locatorUntil - performance.now()) / locatorFadeDuration,
+            0,
+            1,
+          )
+        : 1;
       if (opacity === 0) return;
       const radius = Math.max(
         19 * unit,

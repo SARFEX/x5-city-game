@@ -28,6 +28,7 @@ export type QuestArt =
   | "lera-delivered"
   | "tamara-closed"
   | "tamara-door"
+  | "tamara-delivered"
   | "tamara-offer"
   | "tamara-tea"
   | "pavel-closed"
@@ -56,6 +57,7 @@ type QuestPhase =
   | "lera-door"
   | "lera-delivered"
   | "tamara-door"
+  | "tamara-delivered"
   | "tamara-offer"
   | "tamara-farewell"
   | "tamara-tea"
@@ -223,6 +225,7 @@ const map: QuestAction = { id: "map", label: "На карту" };
 const give: QuestAction = { id: "give", label: "Передать коробку" };
 const next: QuestAction = { id: "next", label: "Дальше" };
 const results: QuestAction = { id: "results", label: "К итогам" };
+const climb = { id: "climb", label: "Подняться", minutes: 1 } as const;
 const doorbell = { id: "ring", label: "Позвонить", minutes: 1 } as const;
 const ringLabels = ["Позвонить", "Позвонить ещё", "Позвонить снова"];
 const knockLabels = ["Постучать", "Постучать ещё", "Постучать снова"];
@@ -270,10 +273,13 @@ export function questView(state: QuestState): QuestView {
     case "done":
       return render(state, residents[state.id].art, "Заказ выполнен.", exit);
     case "parked-yard":
-      return render(state, "parked-yard", "", {
-        id: "climb",
-        label: "Подняться",
-      });
+      return render(
+        state,
+        "parked-yard",
+        "",
+        climb,
+        ...(fitsShift(state, climb.minutes) ? [] : [map]),
+      );
     case "resident-closed":
       return render(
         state,
@@ -413,13 +419,20 @@ export function questView(state: QuestState): QuestView {
         "Тамара придерживает дверь локтем и ставит горячую кружку на полку.",
         give,
       );
+    case "tamara-delivered":
+      return render(
+        state,
+        "tamara-delivered",
+        "Из комнаты: «Том, ты хоть узнала, человек обедал?»",
+        { id: "next", label: "Ну всё, мне пора" },
+      );
     case "tamara-offer":
       return render(
         state,
         "tamara-offer",
-        "Из комнаты: «Том, ты хоть узнала, человек обедал?»\nТамара: «Папа сорок лет был поваром. У него это вместо „здравствуйте“. Может, хотя бы чай попьёте?»",
+        "Тамара: «Папа сорок лет был поваром. У него это вместо приветствия. Может, хотя бы чай попьёте?»",
         { id: "tea", label: "Остаться на чай", minutes: 10 },
-        { id: "decline", label: "Спасибо, мне пора" },
+        { id: "decline", label: "Нет спасибо, нужно ехать" },
       );
     case "tamara-farewell":
       return render(
@@ -432,7 +445,7 @@ export function questView(state: QuestState): QuestView {
       return render(
         state,
         "tamara-tea",
-        "Отец: «В столовой я всем первым разливал. А свой всегда пил уже холодный».",
+        "Отец: «Спасибо что посидел с нами, было приятно пообщаться».",
         exit,
       );
     case "pavel-door":
@@ -493,7 +506,7 @@ function giveOne(state: QuestState): QuestState {
     case "oksana":
       return { ...delivery, phase: "oksana-delivered" };
     case "tamara":
-      return { ...delivery, phase: "tamara-offer" };
+      return { ...delivery, phase: "tamara-delivered" };
     case "pavel":
       return { ...delivery, phase: "pavel-offer" };
     case "lera":
@@ -530,7 +543,10 @@ export function chooseQuestAction(
     case "drive":
       return { ...updated, ruslanRoute: action.id, phase: "ruslan-door" };
     case "climb":
-      return { ...updated, phase: "resident-closed" };
+      return {
+        ...updated,
+        phase: isClosed(updated.minute) ? "closed" : "resident-closed",
+      };
     case "give":
       return giveOne(updated);
     case "give-two":
@@ -595,10 +611,12 @@ export function chooseQuestAction(
         outcome: "Покупка оплачена.",
       };
     case "next":
-      return {
-        ...updated,
-        phase: "pavel-gift",
-        outcome: "Подарок для Васьки.",
-      };
+      return state.phase === "tamara-delivered"
+        ? { ...updated, phase: "tamara-offer" }
+        : {
+            ...updated,
+            phase: "pavel-gift",
+            outcome: "Подарок для Васьки.",
+          };
   }
 }

@@ -1,0 +1,34 @@
+{
+  "tool": "OpenAI ImageGen",
+  "requests": {
+    "tamara-delivered": {
+      "refs": [
+        "art/quests/references/tamara-offer-r2.webp",
+        "src/assets/quests/avatars/tamara.png",
+        "art/quests/references/food-box-style.png"
+      ],
+      "prompt": "Create a new full-bleed portrait 4:5 game story illustration for the next moment after Tamara accepts a food-aid delivery. Reference 1 locks this room, atmosphere and character in the doorway; ref 2 locks her face, silver-streak bob, pearl earrings, burgundy knitwear, and checked kitchen towel over the shoulder; ref 3 locks the LARGE food-aid carton and its graphics. Eye-level medium-wide shot from the stair landing looking through the same open dark wooden door: Tamara is visibly a step inside her apartment, standing next to the delivered carton on the familiar sturdy wooden sideboard. The wide kraft carton has its same proportions, green tape, black Cyrillic «Выручаем», X5, green bands and cream grocery pictograms, plainly visible and no longer in anyone's hands. Tamara is pausing and turning her head slightly toward an inner room, having just heard her father off screen. Give her a distinct relaxed pose with both arms clearly belonging to her; she is not offering a drink yet. Keep the father out of view, no courier or courier hands, no repeated reach toward the lens. Same warm amber late-afternoon light, same plant, curtains and modest lived-in furnishings, same exact hand-painted, precise paper-textured storybook/graphic-novel style. Compose clear visual focus on Tamara and delivered box, wide enough to read the room. Show only the lettering printed on the carton; no UI, caption, bubbles, frames or watermarks.",
+      "output": "src/assets/quests/frames/tamara-delivered.webp",
+      "source": "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-9f44418f-7586-484e-bcc1-09f5fc485aab.png"
+    },
+    "tamara-offer": {
+      "refs": [
+        "art/quests/references/tamara-offer-r2.webp",
+        "src/assets/quests/avatars/tamara.png",
+        "art/quests/references/food-box-style.png"
+      ],
+      "prompt": "Edit the first reference into a polished replacement portrait 4:5 frame for the same game. Keep the same Tamara likeness, silver streak, pearl earrings, plum knit dress and peach checked towel; ref 2 confirms identity. Preserve the exact doorway, warm home, sideboard with large identical delivered carton, brass hardware, late-afternoon palette and textured illustrated style. Ref 3 is only the carton artwork and proportions, not a composition or hands reference. Remove BOTH of the courier's foreground hands, arms and green sleeves completely; they are entirely out of frame. Fill the newly clear lower foreground naturally with Tamara's dark skirt, the door trim and a little of the original floor and rug. Tamara alone stands in the doorway and holds the familiar white cup with a green sprig, with some steam; hold the cup nearer her own chest, not toward the lens. Raised eyebrow, slight head tilt and gently open, questioning expression as she asks whether the courier will stay for tea. Her other hand can make a modest palm-up gesture. Maintain the same recognizable background and real branding on the carton only. No other people or limbs, captions, speech balloons, UI, border or watermark.",
+      "output": "src/assets/quests/frames/tamara-offer.webp",
+      "source": "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-f6c40aa3-4e5a-4f11-ba93-516536687690.png"
+    },
+    "tamara-tea": {
+      "refs": [
+        "art/quests/references/tamara-tea-r2.webp",
+        "src/assets/quests/avatars/tamara.png"
+      ],
+      "prompt": "Edit the first reference image into the final portrait 4:5 tea scene for the same hand-painted storybook game. Remove the entire large cardboard product box, its tape and lettering, and all product bags or parcels from the whole visible room. Fill that foreground space with a continuous, naturally draped checkered tablecloth in the same pale apricot tones. Keep the original intimate eye-level seated camera, both recognizable characters, same warm light, clean line work, paper texture, amber kitchen, original fruit bowl, plants and ordinary white tea cups with their small green leaf pattern. This is the end of a pleasant conversation: Tamara smiles, her gray-haired father looks warmly toward the viewer as he thanks the guest, relaxed in his brown cardigan; hands natural and at rest, cups resting on the table, no exaggerated gesture. Use ref 2 only to confirm Tamara's exact likeness, clothing and hair. Keep the new empty table space believable and uncluttered. No courier limbs, boxes, logos, captions, UI, borders, watermarks or speech bubbles.",
+      "output": "src/assets/quests/frames/tamara-tea.webp",
+      "source": "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-602e4908-1062-4f51-b450-b9faf8d0c23c.png"
+    }
+  }
+}

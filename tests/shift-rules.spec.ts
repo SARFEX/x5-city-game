@@ -72,7 +72,7 @@ function deliver(shift: Shift, id: OrderId) {
             "climb",
             "ring",
             "give",
-            ...(id === "tamara" ? ["decline"] : []),
+            ...(id === "tamara" ? ["next", "decline"] : []),
             "map",
           ];
   return advance(shift, scene(shift, id), ...actions).shift;
@@ -267,7 +267,7 @@ test("ранний приезд к Оксане сохраняется при о
   });
   const opened = advance(early, initial, "wait", "climb", "ring");
   expect(opened.shift).toMatchObject({
-    minute: oksanaOpens + 1,
+    minute: oksanaOpens + 2,
     cargo: 2,
     at: "oksana",
   });
@@ -275,7 +275,7 @@ test("ранний приезд к Оксане сохраняется при о
   expect(progress(delivered.shift)).toEqual({ addresses: 1, boxes: 2 });
   expect(delivered.shift).toMatchObject({
     cargo: 0,
-    minute: oksanaOpens + 1,
+    minute: oksanaOpens + 2,
     bonus: false,
   });
 
@@ -295,7 +295,7 @@ test("частичная передача Оксане требует новог
   const oksana = visit(pavel, "oksana", oksanaOpens);
   const partial = deliver(oksana, "oksana");
   expect(partial).toMatchObject({
-    minute: oksanaOpens + 1,
+    minute: oksanaOpens + 2,
     cargo: 0,
     delivered: { oksana: 1 },
     servedVisit: true,
@@ -334,7 +334,7 @@ test("две коробки Оксане с первого визита дают
     "give-two",
   );
   expect(handedOver.shift).toMatchObject({
-    minute: oksanaOpens + 1,
+    minute: oksanaOpens + 2,
     cargo: 0,
     delivered: { oksana: 2 },
     bonus: true,
@@ -418,7 +418,7 @@ test("последняя передача оставляет время на п�
   shift = transferWarehouseBox(shift, "load");
   shift = deliver(visit(shift, "ruslan"), "ruslan");
 
-  const pavel = visit(shift, "pavel", shiftEnd - 6);
+  const pavel = visit(shift, "pavel", shiftEnd - 7);
   const delivered = advance(
     pavel,
     scene(pavel, "pavel"),

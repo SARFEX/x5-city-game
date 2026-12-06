@@ -99,7 +99,7 @@ test("после фоновой паузы поездка завершается
   await expect(page.locator("#car-location")).toHaveText("Павел Ильич");
   await expect(page.locator("#drive-progress")).toBeHidden();
   const encounter = page.locator(".quest-preview[open]");
-  await encounter.getByRole("button", { name: "Подняться" }).click();
+  await encounter.getByRole("button", { name: /Подняться.*1 мин/ }).click();
   await encounter.getByRole("button", { name: /Позвонить.*1 мин/ }).click();
   await encounter.getByRole("button", { name: "Передать коробку" }).click();
   await encounter.getByRole("button", { name: "На карту" }).click();

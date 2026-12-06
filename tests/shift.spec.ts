@@ -54,10 +54,10 @@ async function currentTime(page: Page) {
 
 async function ringAtApartment(page: Page) {
   const arrived = await currentTime(page);
-  await choice(page, "Подняться").click();
-  expect(await currentTime(page)).toBe(arrived);
-  await choice(page, /Позвонить.*1 мин/).click();
+  await choice(page, /Подняться.*1 мин/).click();
   expect(await currentTime(page)).toBe(arrived + 60);
+  await choice(page, /Позвонить.*1 мин/).click();
+  expect(await currentTime(page)).toBe(arrived + 120);
 }
 
 async function handOffAtApartment(page: Page, name = handOff) {
@@ -67,10 +67,35 @@ async function handOffAtApartment(page: Page, name = handOff) {
   expect(await currentTime(page)).toBe(atDoor);
 }
 
-async function handOffToTamara(page: Page) {
+async function handOffToTamara(page: Page, stayForTea = false) {
   await handOffAtApartment(page);
-  await choice(page, "Спасибо, мне пора").click();
-  await expect(encounter(page)).toContainText("Хорошей дороги!");
+  const deliveredAt = await currentTime(page);
+  await expect(encounter(page)).toContainText(
+    "Из комнаты: «Том, ты хоть узнала, человек обедал?»",
+  );
+  await expect(
+    encounter(page).locator('img[src*="tamara-delivered"]'),
+  ).toBeVisible();
+  await choice(page, "Ну всё, мне пора").click();
+  await expect(encounter(page)).toContainText("У него это вместо приветствия.");
+  await expect(
+    encounter(page).locator('img[src*="tamara-offer"]'),
+  ).toBeVisible();
+  expect(await currentTime(page)).toBe(deliveredAt);
+  if (stayForTea) {
+    await choice(page, /Остаться на чай.*10 мин/).click();
+    await expect(encounter(page)).toContainText(
+      "Отец: «Спасибо что посидел с нами, было приятно пообщаться».",
+    );
+    await expect(
+      encounter(page).locator('img[src*="tamara-tea"]'),
+    ).toBeVisible();
+    expect(await currentTime(page)).toBe(deliveredAt + 600);
+  } else {
+    await choice(page, "Нет спасибо, нужно ехать").click();
+    await expect(encounter(page)).toContainText("Хорошей дороги!");
+    expect(await currentTime(page)).toBe(deliveredAt);
+  }
   await choice(page, toMap).click();
 }
 
@@ -375,7 +400,7 @@ test("пешая встреча с Русланом и первая достав
 }) => {
   await page.goto("/");
   await travel(page, "tamara");
-  await handOffToTamara(page);
+  await handOffToTamara(page, true);
   await travel(page, "pavel");
   await handOffAtApartment(page);
   await choice(page, toMap).click();
