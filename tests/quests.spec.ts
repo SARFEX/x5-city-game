@@ -25,6 +25,16 @@ function choose(state: QuestState, id: string) {
   return next;
 }
 
+function expectExitAction(state: QuestState, destination: "map" | "results") {
+  expect(state.exit).toBeNull();
+  expect(questView(state).actions).toEqual([
+    expect.objectContaining({
+      id: destination,
+      label: destination === "map" ? "На карту" : "К итогам",
+    }),
+  ]);
+}
+
 function reachRecipient(state: QuestState) {
   expect(questView(state).art).toBe("parked-yard");
   expect(option(state, "climb").label).toBe("Подняться");
@@ -94,6 +104,8 @@ test("Руслан: объезд показывает две минуты, оч�
     parking: "home",
   });
   expect(chooseQuestAction(cleared, "queue", queue.revision)).toBe(cleared);
+  expectExitAction(cleared, "map");
+  expect(choose(cleared, "map").exit).toBe("map");
 
   const onFootThanks = choose(choose(start, "walk"), "give");
   expect(questView(onFootThanks).art).toBe("ruslan-thanks");
@@ -108,6 +120,25 @@ test("Руслан: объезд показывает две минуты, оч�
     parking: cleared.parking,
     exit: "map",
   });
+
+  const lastStop = startQuest({
+    id: "ruslan",
+    minute: afternoon,
+    cargo: 1,
+    lastDelivery: true,
+  });
+  const lastOnFoot = choose(choose(lastStop, "walk"), "give");
+  expectExitAction(lastOnFoot, "results");
+  expect(choose(lastOnFoot, "results")).toMatchObject({
+    exit: "results",
+    parking: "home",
+  });
+  const lastDrive = choose(choose(lastStop, "drive"), "give");
+  expect(option(lastDrive, "map").label).toBe("На карту");
+  const lastQueue = choose(lastDrive, "map");
+  expect(questView(lastQueue).art).toBe("ruslan-queue");
+  const lastCleared = choose(lastQueue, "queue");
+  expectExitAction(lastCleared, "results");
 });
 
 test("Руслан: пустой кузов возвращает на карту, а очередь у границы не отменяет коробку", () => {
@@ -137,6 +168,7 @@ test("Руслан: пустой кузов возвращает на карту
     delivered: 1,
     parking: "home",
   });
+  expectExitAction(cleared, "results");
   expect(choose(cleared, "results").exit).toBe("results");
 });
 
@@ -160,6 +192,7 @@ test("Оксана: обе коробки при первом своевреме
     bonus: 1,
   });
   expect(chooseQuestAction(done, "give-two", first.revision)).toBe(done);
+  expectExitAction(done, "map");
 });
 
 test("Оксана: ожидание после раннего приезда открывает передачу без балла", () => {
@@ -171,6 +204,7 @@ test("Оксана: ожидание после раннего приезда о
   });
   expect(questView(first).art).toBe("oksana-yard");
   expect(option(first, "wait").minutes).toBe(8);
+  expect(option(first, "map").label).toBe("На карту");
   const open = choose(first, "wait");
   expect(open.minute).toBe(17 * 60);
   const door = reachRecipient(open);
@@ -195,6 +229,7 @@ test("Оксана: частичную передачу можно законч�
     servedVisit: true,
     bonus: 0,
   });
+  expectExitAction(delivered, "map");
   const reopened = reopenQuest(choose(delivered, "map"));
   expect(questView(reopened).art).toBe("oksana-farewell-one");
   expect(questView(reopened).text).toMatch(/1 из 2|следующ/);
@@ -219,6 +254,7 @@ test("Оксана: частичную передачу можно законч�
     delivered: 2,
     bonus: 0,
   });
+  expectExitAction(second, "map");
 });
 
 test("Лера: три подписи звонка и стука меняются независимо, сообщение открывает передачу", () => {
@@ -264,12 +300,27 @@ test("Лера: три подписи звонка и стука меняютс�
   ]);
   for (const id of ["greet", "silent"]) {
     expect(option(open, id).minutes ?? 0).toBe(0);
-    expect(choose(open, id)).toMatchObject({
+    const delivered = choose(open, id);
+    expect(delivered).toMatchObject({
       minute: afternoon + 6,
       cargo: 0,
       delivered: 1,
+      phase: "lera-delivered",
     });
+    expect(questView(delivered).art).toBe("lera-door");
+    expectExitAction(delivered, "map");
+    expect(choose(delivered, "map").exit).toBe("map");
   }
+
+  const lastStop = startQuest({
+    id: "lera",
+    minute: afternoon,
+    cargo: 1,
+    lastDelivery: true,
+  });
+  const lastHandoff = choose(choose(lastStop, "text"), "silent");
+  expectExitAction(lastHandoff, "results");
+  expect(choose(lastHandoff, "results").exit).toBe("results");
 });
 
 test("Павел: подарок предлагается после последней передачи, покупка учитывается один раз", () => {
@@ -303,6 +354,7 @@ test("Павел: подарок предлагается после после�
   expect(chooseQuestAction(store, "treat", landing.revision)).toBe(store);
   const gift = choose(store, "next");
   expect(questView(gift).art).toBe("pavel-gift");
+  expectExitAction(gift, "results");
   expect(choose(gift, "results").exit).toBe("results");
 
   const regularDoor = reachRecipient(
@@ -313,11 +365,13 @@ test("Павел: подарок предлагается после после�
     }),
   );
   const regularLanding = choose(regularDoor, "give");
-  expect(option(regularLanding, "map").label).toBe("Дальше");
+  expect(option(regularLanding, "map").label).toBe("На карту");
   expect(choose(regularLanding, "map").exit).toBe("map");
+  const regularGift = choose(choose(regularLanding, "treat"), "next");
+  expectExitAction(regularGift, "map");
 });
 
-test("Тамара: чай стоит десять минут, при нехватке времени остаётся выход после передачи", () => {
+test("Тамара: чай стоит десять минут, отказ показывает отдельное прощание", () => {
   const start = reachRecipient(
     startQuest({ id: "tamara", minute: afternoon, cargo: 1 }),
   );
@@ -333,6 +387,16 @@ test("Тамара: чай стоит десять минут, при нехва
   const tea = choose(handoff, "tea");
   expect(tea).toMatchObject({ minute: afternoon + 11, cargo: 0, delivered: 1 });
   expect(questView(tea).art).toBe("tamara-tea");
+  expectExitAction(tea, "map");
+  expect(option(handoff, "decline").label).toBe("Спасибо, мне пора");
+  const farewell = choose(handoff, "decline");
+  expect(farewell).toMatchObject({
+    phase: "tamara-farewell",
+    minute: afternoon + 1,
+    delivered: 1,
+  });
+  expect(questView(farewell).art).toBe("tamara-offer");
+  expectExitAction(farewell, "map");
 
   const late = reachRecipient(
     startQuest({
@@ -346,11 +410,24 @@ test("Тамара: чай стоит десять минут, при нехва
   expect(chooseQuestAction(lateHandoff, "tea", lateHandoff.revision)).toBe(
     lateHandoff,
   );
-  expect(choose(lateHandoff, "map")).toMatchObject({
+  const lateFarewell = choose(lateHandoff, "decline");
+  expectExitAction(lateFarewell, "map");
+  expect(choose(lateFarewell, "map")).toMatchObject({
     exit: "map",
     minute: QUEST_END_MINUTE - 9,
     delivered: 1,
   });
+
+  const lastStop = reachRecipient(
+    startQuest({
+      id: "tamara",
+      minute: afternoon,
+      cargo: 1,
+      lastDelivery: true,
+    }),
+  );
+  const lastFarewell = choose(choose(lastStop, "give"), "decline");
+  expectExitAction(lastFarewell, "results");
 });
 
 test("Двор и закрытая дверь: пустой кузов и выполненный заказ обходят подъём, звонок у конца смены ведёт к итогам", () => {
@@ -368,11 +445,11 @@ test("Двор и закрытая дверь: пустой кузов и вып
       delivered: id === "oksana" ? 2 : 1,
     });
     expect(questView(done).text).toBe("Заказ выполнен.");
-    expect(questView(done).actions.map(({ id }) => id)).not.toContain("climb");
+    expectExitAction(done, "map");
 
     const late = startQuest({ id, minute: QUEST_END_MINUTE - 1, cargo: 1 });
     const ring = reachRecipient(late);
-    expect(questView(ring).actions.map(({ id }) => id)).toEqual(["results"]);
+    expectExitAction(ring, "results");
     expect(choose(ring, "results").exit).toBe("results");
 
     const tooLate = startQuest({
@@ -382,6 +459,7 @@ test("Двор и закрытая дверь: пустой кузов и вып
     });
     const landing = choose(tooLate, "climb");
     expect(option(landing, "ring").disabledReason).toBeTruthy();
+    expect(option(landing, "map").label).toBe("На карту");
     expect(choose(landing, "map")).toMatchObject({
       exit: "map",
       cargo: 1,

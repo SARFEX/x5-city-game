@@ -8,7 +8,7 @@
     var(--preview-bottom)
     max(calc(var(--game-side) + 0.5rem), env(safe-area-inset-left));
   width: auto;
-  max-width: 26rem;
+  max-width: min(26rem, max(16rem, 50dvh));
   max-height: calc(100dvh - var(--preview-top) - var(--preview-bottom));
   margin: auto;
   padding: 0;
@@ -25,40 +25,21 @@
   background: #14281e9c;
 }
 
-.quest-preview-header {
-  position: sticky;
-  inset-block-start: 0;
-  z-index: 2;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  align-items: center;
-  gap: 0.65rem;
-  padding: 0.4rem 0.65rem 0.4rem 0.8rem;
-  background: var(--header);
-}
-
-.quest-preview-header h2 {
-  margin: 0;
-  font-size: 1.15rem;
-}
-
-.quest-preview-header h2:focus {
-  outline: none;
-}
-
-.quest-preview-header time {
-  font-size: 0.85rem;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
+body:has(.quest-preview[open]) .city-hud {
+  visibility: hidden;
 }
 
 .quest-preview-frame {
   position: relative;
-  width: min(100%, 24rem, max(13rem, 51dvh));
+  width: 100%;
   aspect-ratio: 4 / 5;
   margin: 0 auto;
   overflow: hidden;
   background: #364b3e;
+}
+
+.quest-preview-frame:focus {
+  outline: none;
 }
 
 .quest-preview-art {
@@ -80,12 +61,7 @@
 
 .quest-preview-actions {
   display: grid;
-  gap: 0.4rem;
-}
-
-.quest-preview-actions button {
-  text-align: start;
-  overflow-wrap: anywhere;
+  gap: 0.55rem;
 }
 
 .quest-preview-actions small {

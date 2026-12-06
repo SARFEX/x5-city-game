@@ -270,44 +270,14 @@ button:disabled {
   min-inline-size: 0;
 }
 
-.action-row button {
-  display: inline-flex;
-  justify-content: space-between;
-  align-items: center;
-  text-align: start;
-  width: 100%;
-  gap: 0.5rem;
-}
-
-.scene-choice {
-  background: #f0e8d8;
-}
-
-.action-row:only-child .scene-choice,
 .solid {
   color: #fffdf8;
   background: var(--action);
   border-color: transparent;
 }
 
-.action-row button:disabled {
-  background: var(--faint);
-  color: #5c6760;
-  border-color: var(--line);
-}
-
 button:hover:enabled {
   border-color: #95a493;
-}
-
-.duration {
-  border-radius: 0.3rem;
-  background: #3c3b2422;
-  color: inherit;
-  white-space: nowrap;
-  padding: 0.15rem 0.36rem;
-  font-size: 0.83rem;
-  font-weight: 850;
 }
 
 .action-reason {

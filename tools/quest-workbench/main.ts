@@ -1,3 +1,7 @@
+import {
+  createQuestActionButton,
+  formatQuestDuration,
+} from "../../src/game/quest-action";
 import { questArtDescription, questArtUrl } from "../../src/game/quest-art";
 import {
   chooseQuestAction,
@@ -230,16 +234,6 @@ function selectPreset() {
   startVisit(preset.input);
 }
 
-function durationLabel(minutes: number) {
-  const seconds = Math.round(minutes * 60);
-  const wholeMinutes = Math.floor(seconds / 60);
-  const remainder = seconds % 60;
-  if (wholeMinutes === 0) return `${remainder} сек`;
-  return remainder
-    ? `${wholeMinutes} мин ${remainder} сек`
-    : `${wholeMinutes} мин`;
-}
-
 function portraitUrl(id: QuestId) {
   return portraits[`../../src/assets/quests/avatars/${id}.png`];
 }
@@ -277,22 +271,12 @@ function render(focus = false) {
   sceneActions.hidden = view.actions.length === 0;
   sceneActions.replaceChildren();
   const renderedState = state;
+  const emphasis =
+    view.actions.filter(({ id }) => id !== "map" && id !== "results").length ===
+    1;
   for (const action of view.actions) {
     const row = document.createElement("div");
-    row.className = "action-row";
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = action.id === "map" ? "scene-back" : "scene-choice";
-    const label = document.createElement("span");
-    label.textContent = action.label;
-    button.append(label);
-    if (action.minutes !== undefined && action.minutes > 0) {
-      const badge = document.createElement("span");
-      badge.className = "duration";
-      badge.textContent = durationLabel(action.minutes);
-      button.append(" ", badge);
-    }
-    button.disabled = Boolean(action.disabledReason);
+    const button = createQuestActionButton(action, { emphasis });
     button.addEventListener("click", () => {
       if (state !== renderedState) return;
       const next = chooseQuestAction(state, action.id, renderedState.revision);
@@ -300,7 +284,9 @@ function render(focus = false) {
       const delta = next.minute - state.minute;
       state = next;
       logAction(
-        delta > 0 ? `${action.label} (+${durationLabel(delta)})` : action.label,
+        delta > 0
+          ? `${action.label} (+${formatQuestDuration(delta)})`
+          : action.label,
       );
       render(true);
     });

@@ -1,0 +1,107 @@
+.quest-action {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.55rem;
+  inline-size: 100%;
+  min-block-size: 3rem;
+  padding: 0.54rem 0.72rem;
+  border: 1px solid #cfcbbd;
+  border-radius: 0.78rem;
+  background: #fffcf3;
+  box-shadow: 0 1px 0 #34281a13;
+  color: #27392d;
+  font: inherit;
+  font-size: clamp(0.9rem, 3.5vw, 0.98rem);
+  font-weight: 820;
+  line-height: 1.22;
+  text-align: start;
+  cursor: pointer;
+}
+
+.quest-action[data-variant="quiet"] {
+  border-color: #dfdbce;
+  background: #f5f2e8;
+  box-shadow: none;
+  color: #47594d;
+  font-weight: 760;
+}
+
+.quest-action[data-variant="primary"] {
+  border-color: #245d3d;
+  background: #245d3d;
+  color: #fffdfa;
+}
+
+.quest-action:focus-visible {
+  outline: 2px solid #2d754e;
+  outline-offset: 2px;
+}
+
+.quest-action:disabled {
+  border-color: #dedbcf;
+  background: #f4f0e6;
+  box-shadow: none;
+  color: #60675c;
+  opacity: 1;
+  cursor: default;
+}
+
+.quest-action:hover:enabled {
+  border-color: #668371;
+  background: #f2f5eb;
+}
+
+.quest-action[data-variant="primary"]:hover:enabled {
+  border-color: #1b4b30;
+  background: #1b4b30;
+}
+
+.quest-action__label {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.quest-action__cost {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  padding: 0.29rem 0.42rem;
+  border-radius: 0.44rem;
+  background: #e8ece0;
+  font-size: 0.79rem;
+  font-weight: 860;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.quest-action[data-variant="primary"] .quest-action__cost {
+  background: #ffffff28;
+}
+
+.quest-action:disabled .quest-action__cost {
+  background: #e9e6db;
+}
+
+.quest-action__clock {
+  position: relative;
+  flex: none;
+  inline-size: 0.86rem;
+  block-size: 0.86rem;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+}
+
+.quest-action__clock::after {
+  position: absolute;
+  inset-block-start: 21%;
+  inset-inline-start: 49%;
+  inline-size: 25%;
+  block-size: 31%;
+  border-block-end: 1px solid currentColor;
+  border-inline-start: 1px solid currentColor;
+  border-end-start-radius: 1px;
+  content: "";
+}
