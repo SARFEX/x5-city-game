@@ -102,7 +102,8 @@ test("после фоновой паузы поездка завершается
   await encounter.getByRole("button", { name: /Подняться.*1 мин/ }).click();
   await encounter.getByRole("button", { name: /Позвонить.*1 мин/ }).click();
   await encounter.getByRole("button", { name: "Передать коробку" }).click();
-  await encounter.getByRole("button", { name: "На карту" }).click();
+  await encounter.getByRole("button", { name: "Спуститься" }).click();
+  await encounter.getByRole("button", { name: "Закончить" }).click();
   const afterDelivery = (await time.getAttribute("datetime")) ?? "";
   await chooseStop(page, "warehouse");
   await expect(page.locator("#trip-minutes")).toHaveText(duration);

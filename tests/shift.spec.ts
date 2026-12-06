@@ -67,6 +67,13 @@ async function handOffAtApartment(page: Page, name = handOff) {
   expect(await currentTime(page)).toBe(atDoor);
 }
 
+async function handOffToPavel(page: Page) {
+  await handOffAtApartment(page);
+  const deliveredAt = await currentTime(page);
+  await choice(page, "Спуститься").click();
+  expect(await currentTime(page)).toBe(deliveredAt);
+}
+
 async function handOffToTamara(page: Page, stayForTea = false) {
   await handOffAtApartment(page);
   const deliveredAt = await currentTime(page);
@@ -253,8 +260,29 @@ test("заказы, складская догрузка и частичный и
     .toBe(false);
   await expect(encounter(page)).toBeVisible();
   expect(await currentTime(page)).toBe(timeAtPavel);
-  await handOffAtApartment(page);
+  await choice(page, "Вернуться на карту").click();
+  await expect(encounter(page)).toBeHidden();
+  await expect(page.locator("#cargo-count")).toHaveText("2 из 2");
+  expect(await currentTime(page)).toBe(timeAtPavel);
+  await chooseStop(page, "pavel");
+  await handOffToPavel(page);
+  await expect(encounter(page).locator('img[src*="pavel-yard"]')).toBeVisible();
+  const beforePurchase = await currentTime(page);
+  await choice(page, /Сходить за вкусняшкой для котика.*5 мин/).click();
+  await expect(encounter(page)).toContainText(
+    "Вы оплачиваете покупку картой Апельсин с кешбеком в Пятерочке",
+  );
+  await expect(
+    encounter(page).locator('img[src*="pavel-store"]'),
+  ).toBeVisible();
+  await choice(page, "Дальше").click();
+  await expect(encounter(page)).toContainText(
+    "Павел Ильич: «Ого, вот это спасибо! Слышал, Вась? Тебе».",
+  );
+  await expect(encounter(page).locator('img[src*="pavel-gift"]')).toBeVisible();
+  expect(await currentTime(page)).toBe(beforePurchase + 300);
   await choice(page, toMap).click();
+  await expect(page.locator("#car-location")).toHaveText("Павел Ильич");
   await expect(page.locator("#cargo-count")).toHaveText("1 из 2");
   await expect(page.locator(".cargo-slot.is-filled")).toHaveCount(1);
   await expect(page.locator("#order-progress")).toHaveText("1/5");
@@ -349,8 +377,8 @@ test("две передачи Оксане за разные визиты зак
   await choice(page, toMap).click();
   await expect(page.locator("#car-location")).toHaveText("Руслан");
   await travel(page, "pavel");
-  await handOffAtApartment(page);
-  await choice(page, toMap).click();
+  await handOffToPavel(page);
+  await choice(page, "Закончить").click();
   await travel(page, "warehouse");
   await loadWarehouse(page, 2);
   await travel(page, "tamara");
@@ -402,8 +430,8 @@ test("пешая встреча с Русланом и первая достав
   await travel(page, "tamara");
   await handOffToTamara(page, true);
   await travel(page, "pavel");
-  await handOffAtApartment(page);
-  await choice(page, toMap).click();
+  await handOffToPavel(page);
+  await choice(page, "Закончить").click();
   await travel(page, "warehouse");
   await loadWarehouse(page, 2);
   await travel(page, "ruslan");

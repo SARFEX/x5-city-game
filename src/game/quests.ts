@@ -34,6 +34,7 @@ export type QuestArt =
   | "pavel-closed"
   | "pavel-door"
   | "pavel-delivered"
+  | "pavel-yard"
   | "pavel-store"
   | "pavel-gift";
 
@@ -62,7 +63,8 @@ type QuestPhase =
   | "tamara-farewell"
   | "tamara-tea"
   | "pavel-door"
-  | "pavel-offer"
+  | "pavel-delivered"
+  | "pavel-yard"
   | "pavel-store"
   | "pavel-gift";
 
@@ -70,6 +72,7 @@ type QuestActionId =
   | "walk"
   | "drive"
   | "climb"
+  | "descend"
   | "give"
   | "give-two"
   | "wait"
@@ -273,13 +276,10 @@ export function questView(state: QuestState): QuestView {
     case "done":
       return render(state, residents[state.id].art, "Заказ выполнен.", exit);
     case "parked-yard":
-      return render(
-        state,
-        "parked-yard",
-        "",
-        climb,
-        ...(fitsShift(state, climb.minutes) ? [] : [map]),
-      );
+      return render(state, "parked-yard", "", climb, {
+        ...map,
+        label: "Вернуться на карту",
+      });
     case "resident-closed":
       return render(
         state,
@@ -455,26 +455,33 @@ export function questView(state: QuestState): QuestView {
         "Павел Ильич протягивает Ваське ладонь. «Вась, рабочее место уступи. Расписываться всё равно мне».",
         give,
       );
-    case "pavel-offer":
+    case "pavel-delivered":
       return render(
         state,
         "pavel-delivered",
-        "С лестницы слышно, как Павел Ильич говорит коту: «Да проверили мы. Хорошие люди».",
-        { id: "treat", label: "Сходить за Dreamies", minutes: 5 },
-        exit,
+        "Павел Ильич: «Спасибо, выручили. Вась, теперь можно инспектировать».",
+        { id: "descend", label: "Спуститься" },
+      );
+    case "pavel-yard":
+      return render(
+        state,
+        "pavel-yard",
+        "",
+        { id: "treat", label: "Сходить за вкусняшкой для котика", minutes: 5 },
+        { ...exit, label: "Закончить" },
       );
     case "pavel-store":
       return render(
         state,
         "pavel-store",
-        "Доставщик оплачивает покупку.",
+        "Вы оплачиваете покупку картой Апельсин с кешбеком в Пятерочке",
         next,
       );
     case "pavel-gift":
       return render(
         state,
         "pavel-gift",
-        "Доставщик протягивает пачку. «Это Ваське».\nПавел Ильич: «Слышал, Вась? Тебе».",
+        "Павел Ильич: «Ого, вот это спасибо! Слышал, Вась? Тебе».",
         exit,
       );
   }
@@ -508,7 +515,7 @@ function giveOne(state: QuestState): QuestState {
     case "tamara":
       return { ...delivery, phase: "tamara-delivered" };
     case "pavel":
-      return { ...delivery, phase: "pavel-offer" };
+      return { ...delivery, phase: "pavel-delivered" };
     case "lera":
       return state;
   }
@@ -547,6 +554,8 @@ export function chooseQuestAction(
         ...updated,
         phase: isClosed(updated.minute) ? "closed" : "resident-closed",
       };
+    case "descend":
+      return { ...updated, phase: "pavel-yard" };
     case "give":
       return giveOne(updated);
     case "give-two":

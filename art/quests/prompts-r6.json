@@ -1,0 +1,55 @@
+{
+  "tool": "OpenAI ImageGen",
+  "requests": {
+    "pavel-door": {
+      "refs": [
+        "art/quests/references/pavel-door-r2.webp",
+        "src/assets/quests/avatars/pavel.png",
+        "art/quests/references/food-box-style.png"
+      ],
+      "prompt": "Edit the first frame as a new portrait 4:5 game illustration, preserving the warm grainy hand-painted book style, exact Pavel Ilyich likeness (ref 2), his gray mustache, glasses, checked shirt and brown vest, carpenter's pencil, the large brown tabby Vasya with cream chest, and the entire familiar wooden doorway and warm apartment hall. From a half-step farther back on the same landing, show the full open doorway, both jambs, door threshold and more of the textured stairwell; usual warm side light and shoe shelves inside. Keep Pavel in the door near the stool, offering an open palm toward the cat, which is still sitting on its wooden stool. The large aid box design is ref 3, but here it is BELOW the camera, almost out of frame: only a thin sliver of its kraft lid with olive tape can peek along the very bottom, less than 6% of the image height. At most one tiny hint of an olive sleeve cropped off at the bottom. Leave the rest of the doorway unobstructed. Keep only already-existing product marks if they are naturally cropped into the image, no subtitles/UI/text panels, no borders.",
+      "output": "src/assets/quests/frames/pavel-door.webp",
+      "source": "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-3c2382d6-c318-4b0b-8006-f1fd1e34c618.png"
+    },
+    "pavel-delivered": {
+      "refs": [
+        "art/quests/references/pavel-delivered-r2.webp",
+        "src/assets/quests/avatars/pavel.png",
+        "art/quests/references/food-box-style.png"
+      ],
+      "prompt": "Create the after-delivery moment of the same portrait 4:5 hand-painted storybook game. Take ref 1 as the continuity anchor for the warm apartment entry, stair landing, door, floor runner, shoe shelf, wooden stool, gray-mustached Pavel in checked shirt and vest with square glasses and pencil, and brown tabby Vasya with cream chest. Ref 2 locks Pavel's identity and age. The food-aid carton (ref 3 exact graphics: «Выручаем», X5, olive-green tape and grocery symbols) is now on the stool inside, released, with the cat on the floor sniffing the corner of the stool, getting ready to inspect. Pavel has straightened up instead of crouching; he stands by the stool with his eyes toward the courier, genuine grateful smile, one hand resting casually on the edge of the open door, his other hand gesturing toward Vasya. Wider view from the landing with no courier hands, no foreground carton, no cat treats yet. Keep a quieter human gesture in warm light with the same precise paper-grain drawing. No added text except carton printing; no panels, interface, borders or balloons.",
+      "output": "src/assets/quests/frames/pavel-delivered.webp",
+      "source": "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-57cf4578-db93-4532-9e46-70d263a5a36c.png"
+    },
+    "pavel-yard": {
+      "refs": [
+        "src/assets/quests/frames/parked-yard.webp",
+        "art/quests/references/pavel-store-r2.webp"
+      ],
+      "prompt": "New portrait 4:5 hand-painted game illustration of the same Moscow courtyard from reference 1 immediately after going downstairs. Eye-height POV just outside the glazed entrance of the same brick apartment building, looking outward along a short pedestrian path toward a small recognizable «Пятёрочка» in the distance beyond a few leafy trees, its restrained red fascia with authentic white name and 5-logo from ref 2 clearly legible at modest size. The courier's familiar green-and-white X5 crossover (ref 1) is still parked along one side of the courtyard, mostly a side/rear angle, tailgate closed. The view leads the eye from the steps through calm greenery toward the shop; the store occupies a small background area. Same late-afternoon golden light, muted brick, garden beds and rich printed illustration texture as reference 1. No close-up people, no box or treats, no signs except shop and visible vehicle marks, no subtitle or UI.",
+      "output": "src/assets/quests/frames/pavel-yard.webp",
+      "source": "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-ad0d468e-2eda-47a6-a5a4-2d05accf1092.png"
+    },
+    "pavel-store": {
+      "refs": [
+        "art/quests/references/pavel-store-r2.webp",
+        "art/quests/references/apelsin-card.png",
+        "art/quests/references/dreamies-pair.png"
+      ],
+      "prompt": "Edit reference 1 into a portrait 4:5 checkout frame in the same warm grainy narrative-game illustration. Preserve shop setting with authentic Russian «Пятёрочка» red fascia, olive delivery sleeve and near contactless terminal. Reframe slightly to show the top of the checkout counter in the foreground; exactly TWO separately readable upright small Dreamies cat-treat pouches on the counter, side-by-side, no other treat pouches in foreground: orange chicken pouch on the left with red promo top and purple milk cocktail pouch on the right. Ref 3 is exact packaging, retain logo, color, variants and cartoon-cat. Replace dull blue card with the orange-gradient Апельсин bank card from ref 2, including chip, white half-circle and lowercase white «апельсин», on the face of the card held by a single hand just above the contactless reader, portrait orientation and only slightly tilted. Card and pouches should not hide one another. Terminal and cashier area authentic and background softer than the three products. Branding only on bank card, packaging and real shop sign. No added captions, cashback sticker, graphic border, speech bubble or HUD.",
+      "output": "src/assets/quests/frames/pavel-store.webp",
+      "source": "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-55112520-c9a6-4561-b4d1-09d1774e7814.png"
+    },
+    "pavel-gift": {
+      "refs": [
+        "art/quests/references/pavel-gift-r2.webp",
+        "src/assets/quests/avatars/pavel.png",
+        "art/quests/references/dreamies-pair.png",
+        "art/quests/references/food-box-style.png"
+      ],
+      "prompt": "A NEW final portrait 4:5 game illustration of the same apartment threshold in ref 1 with a wider eye-level side/three-quarter view. Two different people are visibly STANDING: the young adult courier Pyotr in the familiar olive-green jacket on the left edge, back/three-quarter profile visible from shoulders to knees, just withdrawing his empty hand after the gift, and recognizable elderly Pavel Ilyich (ref 2) standing upright inside the door on the right, gray mustache, square glasses, checkered shirt, brown vest and pencil. The WARM BROWN tabby Vasya with cream chest from ref 1 is sitting ON THE LID of the large sealed food-aid cardboard box from ref 4, which is stable on the wooden stool. All four cat paws above the front carton label. Pavel gently pets the cat's head with ONE hand. In his other hand Pavel visibly holds TWO real small Dreamies packets, orange chicken and purple milk cocktail, both seen face-on side-by-side, ref 3 is the exact packaging. No third packet, no one else is holding treats. Pavel's joy and the contented cat tell the story. Match the familiar warm home, wood door, shoe shelf, threshold and paper-textured graphic novel style. Correct box logo and tape are secondary but visible; keep hands anatomically clear. No subtitle, chat, game UI, border or watermark.",
+      "output": "src/assets/quests/frames/pavel-gift.webp",
+      "source": "C:/Users/sarfe/.codex/generated_images/01a246e5-e868-7bc0-bc34-bed58950dc0f/exec-01512a7d-175a-4e8a-8366-f58736487a30.png"
+    }
+  }
+}

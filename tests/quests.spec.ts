@@ -358,7 +358,7 @@ test("Лера: три подписи звонка и стука меняютс�
   expectExitAction(timeEnded, "results");
 });
 
-test("Павел: подарок предлагается после последней передачи, покупка учитывается один раз", () => {
+test("Павел: после доставки можно спуститься во двор и купить подарок перед итогами", () => {
   const door = reachRecipient(
     startQuest({
       id: "pavel",
@@ -370,25 +370,51 @@ test("Павел: подарок предлагается после после�
   expect(questView(door).art).toBe("pavel-door");
   expect(questView(door).actions.map(({ id }) => id)).toEqual(["give"]);
   const landing = choose(door, "give");
-  expect(questView(landing).art).toBe("pavel-delivered");
+  expect(questView(landing)).toMatchObject({
+    art: "pavel-delivered",
+    text: "Павел Ильич: «Спасибо, выручили. Вась, теперь можно инспектировать».",
+    actions: [{ id: "descend", label: "Спуститься" }],
+  });
   expect(landing).toMatchObject({
     minute: QUEST_END_MINUTE - 5,
     cargo: 0,
     delivered: 1,
     exit: null,
   });
-  expect(choose(landing, "results").exit).toBe("results");
-  expect(option(landing, "treat").minutes).toBe(5);
-  const store = choose(landing, "treat");
+  const yard = choose(landing, "descend");
+  expect(yard).toMatchObject({
+    minute: landing.minute,
+    cargo: 0,
+    delivered: 1,
+    exit: null,
+  });
+  expect(questView(yard)).toMatchObject({
+    art: "pavel-yard",
+    actions: [
+      { id: "treat", label: "Сходить за вкусняшкой для котика", minutes: 5 },
+      { id: "results", label: "Закончить" },
+    ],
+  });
+  expect(choose(yard, "results")).toMatchObject({
+    exit: "results",
+    minute: landing.minute,
+  });
+  const store = choose(yard, "treat");
   expect(store).toMatchObject({
     minute: QUEST_END_MINUTE,
     cargo: 0,
     delivered: 1,
   });
-  expect(questView(store).art).toBe("pavel-store");
-  expect(chooseQuestAction(store, "treat", landing.revision)).toBe(store);
+  expect(questView(store)).toMatchObject({
+    art: "pavel-store",
+    text: "Вы оплачиваете покупку картой Апельсин с кешбеком в Пятерочке",
+  });
+  expect(chooseQuestAction(store, "treat", yard.revision)).toBe(store);
   const gift = choose(store, "next");
-  expect(questView(gift).art).toBe("pavel-gift");
+  expect(questView(gift)).toMatchObject({
+    art: "pavel-gift",
+    text: "Павел Ильич: «Ого, вот это спасибо! Слышал, Вась? Тебе».",
+  });
   expectExitAction(gift, "results");
   expect(choose(gift, "results").exit).toBe("results");
 
@@ -399,10 +425,12 @@ test("Павел: подарок предлагается после после�
       cargo: 1,
     }),
   );
-  const regularLanding = choose(regularDoor, "give");
-  expect(option(regularLanding, "map").label).toBe("На карту");
-  expect(choose(regularLanding, "map").exit).toBe("map");
-  const regularGift = choose(choose(regularLanding, "treat"), "next");
+  const regularYard = choose(choose(regularDoor, "give"), "descend");
+  expect(option(regularYard, "map").label).toBe("Закончить");
+  const finished = choose(regularYard, "map");
+  expect(finished).toMatchObject({ exit: "map", minute: regularYard.minute });
+  expect(questView(reopenQuest(finished)).text).toBe("Заказ выполнен.");
+  const regularGift = choose(choose(regularYard, "treat"), "next");
   expectExitAction(regularGift, "map");
 });
 
@@ -485,6 +513,17 @@ test("Тамара: после доставки идут реплика из к�
 
 test("Двор и закрытая дверь: подъём и звонок соблюдают конец смены", () => {
   for (const id of ["oksana", "tamara", "pavel"] as const) {
+    const yard = startQuest({ id, minute: afternoon, cargo: 1 });
+    expect(option(yard, "map").label).toBe("Вернуться на карту");
+    const left = choose(yard, "map");
+    expect(left).toMatchObject({ exit: "map", minute: afternoon, cargo: 1 });
+    const reopened = reopenQuest(left);
+    expect(questView(reopened).art).toBe("parked-yard");
+    expect(questView(reopened).actions.map(({ id }) => id)).toEqual([
+      "climb",
+      "map",
+    ]);
+
     const empty = startQuest({ id, minute: afternoon, cargo: 0 });
     expect(questView(empty).art).toBe("empty");
     expect(questView(empty).actions.map(({ label }) => label)).toEqual([

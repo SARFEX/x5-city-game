@@ -73,6 +73,7 @@ function deliver(shift: Shift, id: OrderId) {
             "ring",
             "give",
             ...(id === "tamara" ? ["next", "decline"] : []),
+            ...(id === "pavel" ? ["descend"] : []),
             "map",
           ];
   return advance(shift, scene(shift, id), ...actions).shift;
@@ -432,8 +433,19 @@ test("последняя передача оставляет время на п�
     endReason: null,
   });
   expect(progress(delivered.shift)).toEqual({ addresses: 5, boxes: 6 });
-  const gifted = advance(delivered.shift, delivered.quest, "treat", "next");
-  expect(gifted.shift).toMatchObject({ minute: shiftEnd, endReason: null });
+  const gifted = advance(
+    delivered.shift,
+    delivered.quest,
+    "descend",
+    "treat",
+    "next",
+  );
+  expect(gifted.shift).toMatchObject({
+    minute: shiftEnd,
+    store: delivered.shift.store,
+    at: "pavel",
+    endReason: null,
+  });
   const ended = advance(gifted.shift, gifted.quest, "results");
   expect(ended.shift).toMatchObject({
     endReason: "complete",
